@@ -20,7 +20,7 @@ Follow the platform setup, then run `pnpm install --frozen-lockfile`. The prepar
 | `pnpm rust:lint`    | Run Clippy with warnings treated as errors      |
 | `pnpm rust:test`    | Run Rust tests with the locked dependency graph |
 
-GitHub Actions runs the frontend checks and validates Rust on Linux, macOS, and Windows. For interface changes, try both themes, keyboard-only navigation, and the minimum desktop window size. Exercise the Monaco editor in the running desktop app when changing editor integration or the CSP.
+GitHub Actions runs the frontend checks and validates Rust on Linux, macOS, and Windows. Native HTTP tests use loopback servers and an in-memory TLS fixture. Frontend integration tests mock only the native request boundary and the browser-only editor. For IPC or response viewer changes, exercise real requests from the desktop app against a local server. Check both themes, keyboard navigation, and cancellation while a second tab runs.
 
 ## Commits
 
