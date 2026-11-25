@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-request-execution"
+description = "Start and cancel HTTP requests initiated in the main Req workspace."
+commands.allow = ["start_request", "cancel_request"]
