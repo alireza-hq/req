@@ -1,8 +1,15 @@
-export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
-export type HttpMethod = (typeof HTTP_METHODS)[number]
+import type { ExecutionSettings } from './execution-settings'
 
-export function isHttpMethod(value: string): value is HttpMethod {
+export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
+type StandardMethod = (typeof HTTP_METHODS)[number]
+export type HttpMethod = StandardMethod | { custom: string }
+
+export function isHttpMethod(value: string): value is StandardMethod {
   return HTTP_METHODS.some((method) => method === value)
+}
+
+export function methodLabel(method: HttpMethod) {
+  return typeof method === 'string' ? method : method.custom
 }
 
 type KeyValueRow = {
@@ -16,7 +23,7 @@ export type Parameter = KeyValueRow
 export type Header = KeyValueRow
 
 export type RequestBody = {
-  format: 'json' | 'text'
+  format: 'none' | 'json' | 'text'
   content: string
 }
 
@@ -34,6 +41,7 @@ export type ApiRequest = {
   headers: Header[]
   body: RequestBody
   auth: Authentication
+  execution?: ExecutionSettings | undefined
 }
 
 export function createRequest(id: string = crypto.randomUUID()): ApiRequest {
@@ -44,7 +52,7 @@ export function createRequest(id: string = crypto.randomUUID()): ApiRequest {
     url: '',
     params: [],
     headers: [],
-    body: { format: 'json', content: '' },
+    body: { format: 'none', content: '' },
     auth: { kind: 'none' },
   }
 }

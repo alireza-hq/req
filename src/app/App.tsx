@@ -9,6 +9,8 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { DiscardDialog } from '../features/requests/DiscardDialog'
 import { hasUnsavedChanges } from '../features/requests/editor-store'
+import { snapshotRequest } from '../features/requests/execution'
+import { nativeHttpAvailable } from '../features/requests/native-execution'
 import { RequestEditor } from '../features/requests/RequestEditor'
 import { RequestTabs } from '../features/requests/RequestTabs'
 import { requestTabs, useRequestTabs } from '../features/requests/tabs-store'
@@ -28,6 +30,7 @@ export function App() {
   const active = useRequestTabs((state) => state.tabs.find(({ id }) => id === state.activeId))
   const [pending, setPending] = useState<{ id: string; name: string } | null>(null)
   const [message, setMessage] = useState('')
+  const httpAvailable = nativeHttpAvailable()
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -61,6 +64,12 @@ export function App() {
     setMessage(saved.firstSave ? 'Saved to Scratchpad for this session' : 'Saved for this session')
   }
 
+  function send() {
+    if (!active || !httpAvailable) return
+    const { draft } = active.editor.getState()
+    active.execution.getState().send(snapshotRequest(draft, usePreferences.getState().execution))
+  }
+
   useEffect(() => {
     if (!message) return
     const timeout = window.setTimeout(() => setMessage(''), 3500)
@@ -80,7 +89,7 @@ export function App() {
       pending
     )
       return
-    if (key !== 't' && key !== 'w' && key !== 's' && key !== 'k') return
+    if (key !== 't' && key !== 'w' && key !== 's' && key !== 'k' && key !== 'enter') return
     event.preventDefault()
     if (event.repeat) return
 
@@ -97,6 +106,9 @@ export function App() {
       case 'k':
         useWorkspace.getState().selectActivity('collections')
         focusNextFrame('collection-search')
+        break
+      case 'enter':
+        send()
         break
     }
   })
@@ -137,7 +149,13 @@ export function App() {
                 gridTemplateRows: `minmax(0, ${requestPercent}fr) 6px minmax(0, ${100 - requestPercent}fr)`,
               }}
             >
-              <RequestEditor key={active.id} onSave={save} tab={active} />
+              <RequestEditor
+                canSend={httpAvailable}
+                key={active.id}
+                onSave={save}
+                onSend={send}
+                tab={active}
+              />
               <ResizeHandle
                 axis="y"
                 controls="request-editor"
@@ -147,7 +165,7 @@ export function App() {
                 onChange={setRequestPercent}
                 value={requestPercent}
               />
-              <ResponsePanel key={`response-${active.id}`} />
+              <ResponsePanel execution={active.execution} key={`response-${active.id}`} />
             </div>
           ) : (
             <div className="no-request">
@@ -161,7 +179,7 @@ export function App() {
           )}
         </main>
       </div>
-      <StatusBar message={message} />
+      <StatusBar httpAvailable={httpAvailable} message={message} />
       {pending && (
         <DiscardDialog
           name={pending.name}

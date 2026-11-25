@@ -2,6 +2,8 @@ import { createStore, useStore } from 'zustand'
 import { defaultRequest, exampleRequests } from '../collections/examples'
 import { createEditorStore } from './editor-store'
 import type { EditorStore } from './editor-store'
+import { createExecutionStore } from './execution-store'
+import { nativeExecution } from './native-execution'
 import { createRequest } from './request'
 import type { ApiRequest } from './request'
 
@@ -9,6 +11,7 @@ export type RequestTab = {
   id: string
   name: string
   editor: EditorStore
+  execution: ReturnType<typeof createExecutionStore>
 }
 
 type RequestTabs = {
@@ -23,7 +26,12 @@ type RequestTabs = {
 }
 
 function createTab(request: ApiRequest): RequestTab {
-  return { id: request.id, name: request.name, editor: createEditorStore(request) }
+  return {
+    id: request.id,
+    name: request.name,
+    editor: createEditorStore(request),
+    execution: createExecutionStore(nativeExecution),
+  }
 }
 
 export function createRequestTabsStore(initialRequests: ApiRequest[], initialTab?: ApiRequest) {
@@ -50,7 +58,9 @@ export function createRequestTabsStore(initialRequests: ApiRequest[], initialTab
     close: (id) => {
       set(({ tabs, activeId }) => {
         const index = tabs.findIndex((tab) => tab.id === id)
-        if (index < 0) return {}
+        const tab = tabs[index]
+        if (!tab) return {}
+        tab.execution.getState().dispose()
         const remaining = tabs.filter((tab) => tab.id !== id)
         return {
           tabs: remaining,

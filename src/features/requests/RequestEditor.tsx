@@ -1,24 +1,40 @@
-import { ArrowUpRight, Save } from 'lucide-react'
+import { ArrowUpRight, Save, Square } from 'lucide-react'
 import { useStore } from 'zustand'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
 import { Tabs } from '../../components/ui/Tabs'
+import { modifierLabel } from '../../lib/platform'
+import { usePreferences } from '../../stores/preferences'
 import { AuthEditor } from './AuthEditor'
 import { BodyEditor } from './BodyEditor'
 import type { EditorSection } from './editor-store'
+import { ExecutionFields } from './ExecutionFields'
 import { KeyValueEditor } from './KeyValueEditor'
-import { HTTP_METHODS, isHttpMethod } from './request'
+import { HTTP_METHODS, isHttpMethod, methodLabel } from './request'
 import type { RequestTab } from './tabs-store'
 
 function RowCount({ count }: { count: number }) {
   return count > 0 ? <span className="section-count">{count}</span> : null
 }
 
-export function RequestEditor({ tab, onSave }: { tab: RequestTab; onSave: () => void }) {
+export function RequestEditor({
+  tab,
+  onSave,
+  onSend,
+  canSend,
+}: {
+  tab: RequestTab
+  onSave: () => void
+  onSend: () => void
+  canSend: boolean
+}) {
   const draft = useStore(tab.editor, (state) => state.draft)
   const section = useStore(tab.editor, (state) => state.section)
   const update = useStore(tab.editor, (state) => state.update)
   const selectSection = useStore(tab.editor, (state) => state.selectSection)
+  const execution = useStore(tab.execution, ({ state }) => state)
+  const cancel = useStore(tab.execution, (state) => state.cancel)
+  const defaults = usePreferences((state) => state.execution)
 
   return (
     <section aria-label="Request editor" className="request-editor" id="request-editor">
@@ -27,18 +43,31 @@ export function RequestEditor({ tab, onSave }: { tab: RequestTab; onSave: () => 
           <Select
             aria-label="HTTP method"
             className="method method-select"
-            data-method={draft.method}
+            data-method={methodLabel(draft.method)}
             onChange={(event) => {
               if (isHttpMethod(event.target.value)) update({ method: event.target.value })
+              else if (event.target.value === 'custom') update({ method: { custom: '' } })
             }}
-            value={draft.method}
+            value={typeof draft.method === 'string' ? draft.method : 'custom'}
           >
             {HTTP_METHODS.map((method) => (
               <option key={method} value={method}>
                 {method}
               </option>
             ))}
+            <option value="custom">Custom</option>
           </Select>
+          {typeof draft.method !== 'string' && (
+            <input
+              aria-label="Custom HTTP method"
+              autoComplete="off"
+              className="field custom-method"
+              onChange={(event) => update({ method: { custom: event.target.value } })}
+              placeholder="Method"
+              spellCheck={false}
+              value={draft.method.custom}
+            />
+          )}
           <input
             aria-label="Request URL"
             autoComplete="off"
@@ -52,16 +81,35 @@ export function RequestEditor({ tab, onSave }: { tab: RequestTab; onSave: () => 
           />
         </div>
         <div className="request-actions">
-          <span title="HTTP execution is unavailable in Phase 1">
+          {execution.kind === 'sending' ? (
             <Button
-              aria-describedby="execution-status"
-              className="request-send"
-              disabled
-              variant="primary"
+              aria-label="Cancel request"
+              disabled={execution.cancelling}
+              onClick={cancel}
+              variant="danger"
             >
-              Send <ArrowUpRight aria-hidden="true" size={15} />
+              {execution.cancelling ? 'Cancelling…' : 'Cancel'}{' '}
+              <Square aria-hidden="true" size={13} />
             </Button>
-          </span>
+          ) : (
+            <span
+              title={
+                canSend
+                  ? `Send request (${modifierLabel}+Enter)`
+                  : 'Open Req in the desktop app to send'
+              }
+            >
+              <Button
+                aria-describedby={canSend ? undefined : 'execution-status'}
+                className="request-send"
+                disabled={!canSend}
+                onClick={onSend}
+                variant="primary"
+              >
+                Send <ArrowUpRight aria-hidden="true" size={15} />
+              </Button>
+            </span>
+          )}
           <Button className="request-save" onClick={onSave} title="Save in this session">
             <Save aria-hidden="true" size={14} /> Save
           </Button>
@@ -85,6 +133,7 @@ export function RequestEditor({ tab, onSave }: { tab: RequestTab; onSave: () => 
             },
             { id: 'body', label: 'Body' },
             { id: 'auth', label: 'Auth' },
+            { id: 'options', label: 'Options' },
           ]}
           value={section}
         />
@@ -116,6 +165,27 @@ export function RequestEditor({ tab, onSave }: { tab: RequestTab; onSave: () => 
         )}
         {section === 'auth' && (
           <AuthEditor onChange={(auth) => update({ auth })} value={draft.auth} />
+        )}
+        {section === 'options' && (
+          <div className="request-options">
+            <label className="execution-toggle">
+              <input
+                checked={draft.execution !== undefined}
+                className="row-checkbox"
+                onChange={(event) =>
+                  update({ execution: event.target.checked ? { ...defaults } : undefined })
+                }
+                type="checkbox"
+              />
+              Override workspace defaults
+            </label>
+            {draft.execution && (
+              <ExecutionFields
+                onChange={(execution) => update({ execution })}
+                settings={draft.execution}
+              />
+            )}
+          </div>
         )}
       </div>
     </section>

@@ -5,6 +5,7 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { modifierLabel } from '../../lib/platform'
 import { useWorkspace } from '../../stores/workspace'
+import { methodLabel } from '../requests/request'
 import { useRequestTabs } from '../requests/tabs-store'
 import { filterCollections } from './collection'
 import type { CollectionNode } from './collection'
@@ -13,7 +14,10 @@ function TreeItem({ node, reveal }: { node: CollectionNode; reveal: boolean }) {
   const expanded = useWorkspace((state) => Boolean(state.expanded[node.id]))
   const toggle = useWorkspace((state) => state.toggleFolder)
   const active = useRequestTabs((state) => state.activeId === node.id)
-  const method = useRequestTabs((state) => state.savedRequests[node.id]?.method)
+  const method = useRequestTabs((state) => {
+    const request = state.savedRequests[node.id]
+    return request ? methodLabel(request.method) || 'CUSTOM' : undefined
+  })
   const open = useRequestTabs((state) => state.open)
 
   if (node.kind === 'request') {

@@ -25,6 +25,7 @@
     "rust:test": "cargo test --manifest-path src-tauri/Cargo.toml --locked"
   },
   "dependencies": {
+    "@tauri-apps/api": "2.12.5",
     "lucide-react": "1.79.0",
     "monaco-editor": "0.58.0",
     "react": "19.3.1",

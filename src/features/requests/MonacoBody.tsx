@@ -21,7 +21,7 @@ self.MonacoEnvironment = {
 
 jsonDefaults.setDiagnosticsOptions({ validate: true, enableSchemaRequest: false })
 
-const languages = { json: 'json', text: 'plaintext' }
+const languages = { json: 'json', text: 'plaintext', none: 'plaintext' }
 
 function tokenColor(styles: CSSStyleDeclaration, token: string) {
   const color = styles.getPropertyValue(token).trim()

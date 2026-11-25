@@ -4,6 +4,7 @@ import { useStore } from 'zustand'
 import { IconButton } from '../../components/ui/Button'
 import { moveTabFocus } from '../../components/ui/Tabs'
 import { hasUnsavedChanges } from './editor-store'
+import { methodLabel } from './request'
 import type { RequestTab } from './tabs-store'
 import { useRequestTabs } from './tabs-store'
 
@@ -19,7 +20,7 @@ function Tab({
   onClose: () => void
 }) {
   const button = useRef<HTMLButtonElement>(null)
-  const method = useStore(tab.editor, (state) => state.draft.method)
+  const method = useStore(tab.editor, (state) => methodLabel(state.draft.method) || 'CUSTOM')
   const dirty = useStore(tab.editor, hasUnsavedChanges)
 
   useEffect(() => {

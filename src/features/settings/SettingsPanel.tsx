@@ -2,17 +2,21 @@ import { Moon, Sun } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { modifierLabel, shortcutUsesShift } from '../../lib/platform'
 import { usePreferences } from '../../stores/preferences'
+import { ExecutionFields } from '../requests/ExecutionFields'
 
 export const shortcuts = {
   t: 'New request',
   w: 'Close request',
   s: 'Save in this session',
   k: 'Filter collections',
+  enter: 'Send request',
 }
 
 export function SettingsPanel() {
   const theme = usePreferences((state) => state.theme)
   const setTheme = usePreferences((state) => state.setTheme)
+  const execution = usePreferences((state) => state.execution)
+  const setExecution = usePreferences((state) => state.setExecution)
 
   return (
     <>
@@ -31,6 +35,11 @@ export function SettingsPanel() {
             </Button>
           </div>
         </section>
+        <section aria-labelledby="execution-heading">
+          <h3 id="execution-heading">Request defaults</h3>
+          <ExecutionFields onChange={setExecution} settings={execution} />
+          <p className="execution-note">TLS verification is enabled.</p>
+        </section>
         <section aria-labelledby="shortcuts-heading">
           <h3 id="shortcuts-heading">Keyboard shortcuts</h3>
           <dl className="shortcut-list">
@@ -40,7 +49,8 @@ export function SettingsPanel() {
                 <dd>
                   <kbd>
                     {modifierLabel}
-                    {shortcutUsesShift(key) ? ' Shift' : ''} {key.toUpperCase()}
+                    {shortcutUsesShift(key) ? ' Shift' : ''}{' '}
+                    {key === 'enter' ? 'Enter' : key.toUpperCase()}
                   </kbd>
                 </dd>
               </div>

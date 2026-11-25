@@ -1,7 +1,8 @@
 import { createStore } from 'zustand'
+import { methodLabel } from './request'
 import type { ApiRequest, Authentication, Parameter } from './request'
 
-export type EditorSection = 'params' | 'headers' | 'body' | 'auth'
+export type EditorSection = 'params' | 'headers' | 'body' | 'auth' | 'options'
 type RequestChanges = Partial<Omit<ApiRequest, 'id' | 'name'>>
 
 type Editor = {
@@ -48,10 +49,13 @@ function sameAuth(left: Authentication, right: Authentication) {
 export function hasUnsavedChanges({ baseline, draft }: Editor) {
   return (
     draft !== baseline &&
-    (draft.method !== baseline.method ||
+    (methodLabel(draft.method) !== methodLabel(baseline.method) ||
       draft.url !== baseline.url ||
       draft.body.format !== baseline.body.format ||
       draft.body.content !== baseline.body.content ||
+      draft.execution?.timeoutMs !== baseline.execution?.timeoutMs ||
+      draft.execution?.followRedirects !== baseline.execution?.followRedirects ||
+      draft.execution?.maxRedirects !== baseline.execution?.maxRedirects ||
       !sameRows(draft.params, baseline.params) ||
       !sameRows(draft.headers, baseline.headers) ||
       !sameAuth(draft.auth, baseline.auth))

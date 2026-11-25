@@ -9,7 +9,7 @@ export function HistoryPanel() {
       </div>
       <EmptyState
         compact
-        description="Sent requests will appear here once request execution is available."
+        description="Responses stay in their request tabs for this session."
         icon={Clock3}
         title="No request history"
       />

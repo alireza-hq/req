@@ -17,11 +17,14 @@ export function BodyEditor({
         <label>
           Format
           <Select
-            onChange={(event) =>
-              onChange({ ...body, format: event.target.value === 'text' ? 'text' : 'json' })
-            }
+            onChange={(event) => {
+              const format = event.target.value
+              if (format === 'none' || format === 'json' || format === 'text')
+                onChange({ ...body, format })
+            }}
             value={body.format}
           >
+            <option value="none">No body</option>
             <option value="json">JSON</option>
             <option value="text">Plain text</option>
           </Select>
@@ -34,7 +37,11 @@ export function BodyEditor({
           </p>
         }
       >
-        <MonacoBody body={body} onChange={(content) => onChange({ ...body, content })} />
+        {body.format === 'none' ? (
+          <p className="editor-loading">This request has no body.</p>
+        ) : (
+          <MonacoBody body={body} onChange={(content) => onChange({ ...body, content })} />
+        )}
       </Suspense>
     </div>
   )

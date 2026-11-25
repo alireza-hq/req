@@ -56,7 +56,7 @@ describe('desktop workspace', () => {
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     await user.click(screen.getByRole('button', { name: 'Light' }))
     expect(document.documentElement.dataset.theme).toBe('light')
-    expect(JSON.parse(localStorage.getItem('req.preferences') ?? '{}').state).toEqual({
+    expect(JSON.parse(localStorage.getItem('req.preferences') ?? '{}').state).toMatchObject({
       theme: 'light',
     })
     await user.click(screen.getByRole('button', { name: 'Environments' }))
