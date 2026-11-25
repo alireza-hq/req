@@ -1,0 +1,191 @@
+.app-shell {
+  display: grid;
+  height: 100%;
+  min-width: 0;
+  grid-template-rows: 49px minmax(0, 1fr) 28px;
+}
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 15px 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+}
+
+.title-context,
+.wordmark,
+.workspace-name,
+.status-item,
+.status-right {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.title-context {
+  gap: 12px;
+}
+
+.wordmark {
+  gap: 8px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+
+.wordmark-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--selected);
+  color: var(--accent);
+}
+
+.title-divider {
+  color: var(--quiet);
+}
+
+.workspace-name {
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.environment-select {
+  width: 166px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.workspace-grid {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+}
+
+.activity-bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 5px 7px;
+  border-right: 1px solid var(--border);
+  background: var(--rail);
+}
+
+.activity-button {
+  position: relative;
+  display: grid;
+  min-height: 37px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius);
+  color: var(--quiet);
+}
+
+.activity-button[data-activity='settings'] {
+  margin-top: auto;
+}
+
+.activity-button:hover,
+.activity-button[aria-current] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.activity-button[aria-current]::before {
+  position: absolute;
+  inset: 9px auto 9px -5px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+  content: '';
+}
+
+.activity-tooltip {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: calc(100% + 8px);
+  display: none;
+  transform: translateY(-50%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  background: var(--chrome);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.activity-button:is(:hover, :focus-visible) .activity-tooltip {
+  display: block;
+}
+
+.resize-handle {
+  z-index: 2;
+  background: var(--sidebar);
+  touch-action: none;
+}
+
+.resize-handle[data-axis='x'] {
+  border-right: 1px solid var(--border);
+  cursor: col-resize;
+}
+
+.resize-handle[data-axis='y'] {
+  border-block: 1px solid var(--border);
+  cursor: row-resize;
+}
+
+.resize-handle:is(:hover, :focus-visible, :active) {
+  background: var(--accent);
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding: 0 12px;
+  background: var(--chrome);
+  color: var(--quiet);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.status-item {
+  gap: 6px;
+}
+
+.status-dot {
+  margin-inline: 2px;
+  color: var(--success);
+}
+
+.status-message {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-right {
+  gap: 14px;
+}
+
+.status-version {
+  border-left: 1px solid var(--border-strong);
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
