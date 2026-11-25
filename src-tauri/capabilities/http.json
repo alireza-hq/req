@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-http",
-  "description": "Native HTTP execution for the local workspace window.",
+  "description": "Native HTTP execution and local storage for the workspace window.",
   "windows": ["main"],
-  "permissions": ["allow-request-execution"]
+  "permissions": ["allow-request-execution", "allow-local-storage"]
 }

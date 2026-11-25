@@ -3,8 +3,10 @@
 
 mod commands;
 mod executions;
+mod storage_commands;
 
 use req::http::HttpEngine;
+use req::storage::Database;
 use tauri::Manager;
 
 fn main() {
@@ -16,11 +18,24 @@ fn main() {
                 engine,
                 executions: Default::default(),
             });
+            let database = app
+                .path()
+                .app_local_data_dir()
+                .ok()
+                .map(|path| path.join("req.sqlite3"));
+            app.manage(Database::new(database));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::start_request,
-            commands::cancel_request
+            commands::cancel_request,
+            storage_commands::initialize_storage,
+            storage_commands::workspace_change,
+            storage_commands::tree_change,
+            storage_commands::load_saved_request,
+            storage_commands::list_history,
+            storage_commands::remove_history,
+            storage_commands::save_preferences
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Req");
@@ -29,7 +44,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn desktop_shell_only_grants_the_local_http_capability() {
+    fn desktop_shell_only_grants_the_local_workspace_capability() {
         use tauri::utils::config::CapabilityEntry;
 
         let context: tauri::Context<tauri::Wry> = tauri::generate_context!();

@@ -1,0 +1,12 @@
+[[permission]]
+identifier = "allow-local-storage"
+description = "Manage local workspaces, saved requests, preferences and sanitized history."
+commands.allow = [
+  "initialize_storage",
+  "workspace_change",
+  "tree_change",
+  "load_saved_request",
+  "list_history",
+  "remove_history",
+  "save_preferences",
+]
