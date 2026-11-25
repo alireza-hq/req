@@ -1,9 +1,74 @@
+mod history;
+mod model;
+mod privacy;
+#[cfg(test)]
+mod repository_tests;
+mod tree;
 mod worker;
+mod workspaces;
 
-use rusqlite::{Connection, Error as SqlError, ErrorCode, TransactionBehavior};
+pub use model::*;
+pub use privacy::{history_origin, safe_history_method};
+use rusqlite::{Connection, Error as SqlError, ErrorCode, OptionalExtension, TransactionBehavior};
 use serde::Serialize;
-use std::{path::Path, time::Duration};
+use std::{
+    path::Path,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use uuid::Uuid;
 pub use worker::Database;
+
+pub fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| {
+            i64::try_from(duration.as_millis()).unwrap_or(i64::MAX)
+        })
+}
+
+fn new_id() -> String {
+    Uuid::new_v4().to_string()
+}
+
+fn validate_id(id: &str) -> StoreResult<()> {
+    if id.len() == 36 && Uuid::parse_str(id).is_ok_and(|value| value.to_string() == id) {
+        Ok(())
+    } else {
+        Err(StoreError::InvalidInput {
+            field: "identifier",
+        })
+    }
+}
+
+fn validate_name(name: &str) -> StoreResult<&str> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
+        Err(StoreError::InvalidInput { field: "name" })
+    } else {
+        Ok(name)
+    }
+}
+
+fn validate_description(description: Option<&str>) -> StoreResult<()> {
+    if description.is_some_and(|value| value.len() > 4096 || value.contains('\0')) {
+        return Err(StoreError::InvalidInput {
+            field: "description",
+        });
+    }
+    Ok(())
+}
+
+fn require_workspace(database: &Connection, workspace: &str) -> StoreResult<()> {
+    validate_id(workspace)?;
+    database
+        .query_row(
+            "SELECT 1 FROM workspaces WHERE id = ?1",
+            [workspace],
+            |_| Ok(()),
+        )
+        .optional()?
+        .ok_or(StoreError::NotFound)
+}
 
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/001_workspace.sql"),
