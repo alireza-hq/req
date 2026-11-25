@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Select } from '../../components/ui/Select'
 import type { RequestBody } from './request'
 
-const MonacoBody = lazy(() => import('./MonacoBody'))
+const CodeEditor = lazy(() => import('../../components/ui/CodeEditor'))
 
 export function BodyEditor({
   body,
@@ -40,7 +40,13 @@ export function BodyEditor({
         {body.format === 'none' ? (
           <p className="editor-loading">This request has no body.</p>
         ) : (
-          <MonacoBody body={body} onChange={(content) => onChange({ ...body, content })} />
+          <CodeEditor
+            label="Request body"
+            language={body.format === 'json' ? 'json' : 'plaintext'}
+            onChange={(content) => onChange({ ...body, content })}
+            placeholder="Enter a request body"
+            value={body.content}
+          />
         )}
       </Suspense>
     </div>

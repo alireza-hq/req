@@ -1,5 +1,5 @@
 import { editor } from 'monaco-editor/editor/editor.api'
-// Register services from the standalone editor that the JSON features use.
+// Register the standalone services used by the JSON contribution.
 import 'monaco-editor/editor/common/services/treeViewsDndService'
 import 'monaco-editor/editor/contrib/codelens/browser/codeLensCache'
 import 'monaco-editor/editor/contrib/clipboard/browser/clipboard'
@@ -8,12 +8,14 @@ import 'monaco-editor/editor/contrib/placeholderText/browser/placeholderText.con
 import 'monaco-editor/editor/contrib/suggest/browser/suggestMemory'
 import 'monaco-editor/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode'
 import 'monaco-editor/platform/actionWidget/browser/actionWidget'
+import 'monaco-editor/features/find/register'
+import 'monaco-editor/languages/definitions/html/register'
+import 'monaco-editor/languages/definitions/xml/register'
 import { jsonDefaults } from 'monaco-editor/languages/features/json/register'
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import JsonWorker from 'monaco-editor/language/json/json.worker.js?worker'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { usePreferences } from '../../stores/preferences'
-import type { RequestBody } from './request'
 
 self.MonacoEnvironment = {
   getWorker: (_id, label) => (label === 'json' ? new JsonWorker() : new EditorWorker()),
@@ -21,37 +23,48 @@ self.MonacoEnvironment = {
 
 jsonDefaults.setDiagnosticsOptions({ validate: true, enableSchemaRequest: false })
 
-const languages = { json: 'json', text: 'plaintext', none: 'plaintext' }
-
 function tokenColor(styles: CSSStyleDeclaration, token: string) {
   const color = styles.getPropertyValue(token).trim()
-  // Monaco's token theme requires full-length hexadecimal colors.
   return /^#[a-f\d]{3}$/i.test(color)
     ? color.replace(/[a-f\d]/gi, (digit) => digit.repeat(2))
     : color
 }
 
-export default function MonacoBody({
-  body,
+type CodeEditorProps = {
+  value: string
+  language: 'json' | 'plaintext' | 'html' | 'xml'
+  label: string
+  onChange?: (value: string) => void
+  placeholder?: string
+  readOnly?: boolean
+  wrap?: boolean
+  findRequest?: number
+}
+
+export default function CodeEditor({
+  value,
+  language,
+  label,
   onChange,
-}: {
-  body: RequestBody
-  onChange: (content: string) => void
-}) {
+  placeholder = '',
+  readOnly = false,
+  wrap = true,
+  findRequest = 0,
+}: CodeEditorProps) {
   const element = useRef<HTMLDivElement>(null)
-  const modelRef = useRef<editor.ITextModel>(null)
+  const instanceRef = useRef<editor.IStandaloneCodeEditor>(null)
   const theme = usePreferences((state) => state.theme)
-  const initialBody = useEffectEvent(() => body)
-  const update = useEffectEvent(onChange)
+  const initial = useEffectEvent(() => ({ value, language, label, placeholder, readOnly, wrap }))
+  const update = useEffectEvent((text: string) => {
+    if (text !== value) onChange?.(text)
+  })
 
   useEffect(() => {
     if (!element.current) return
-
-    const current = initialBody()
-    const model = editor.createModel(current.content, languages[current.format])
-    modelRef.current = model
+    const current = initial()
+    const model = editor.createModel(current.value, current.language)
     const instance = editor.create(element.current, {
-      ariaLabel: 'Request body',
+      ariaLabel: current.label,
       automaticLayout: true,
       contextmenu: false,
       folding: false,
@@ -61,33 +74,42 @@ export default function MonacoBody({
       minimap: { enabled: false },
       model,
       padding: { top: 9, bottom: 9 },
-      placeholder: 'Enter a request body',
+      placeholder: current.placeholder,
+      readOnly: current.readOnly,
       renderLineHighlight: 'none',
       scrollBeyondLastLine: false,
       tabSize: 2,
-      wordWrap: 'on',
+      wordWrap: current.wrap ? 'on' : 'off',
     })
+    instanceRef.current = instance
     const change = model.onDidChangeContent(() => update(model.getValue()))
 
     return () => {
       change.dispose()
       instance.dispose()
       model.dispose()
-      modelRef.current = null
+      instanceRef.current = null
     }
   }, [])
 
   useEffect(() => {
-    const model = modelRef.current
+    const model = instanceRef.current?.getModel()
     if (!model) return
-    if (model.getLanguageId() !== languages[body.format])
-      editor.setModelLanguage(model, languages[body.format])
-    if (model.getValue() !== body.content) model.setValue(body.content)
-  }, [body])
+    if (model.getLanguageId() !== language) editor.setModelLanguage(model, language)
+    if (model.getValue() !== value) model.setValue(value)
+  }, [language, value])
+
+  useEffect(() => {
+    instanceRef.current?.updateOptions({ wordWrap: wrap ? 'on' : 'off' })
+  }, [wrap])
+
+  useEffect(() => {
+    if (findRequest) void instanceRef.current?.getAction('actions.find')?.run()
+  }, [findRequest])
 
   useEffect(() => {
     const styles = getComputedStyle(document.documentElement)
-    editor.defineTheme('req-body', {
+    editor.defineTheme('req-editor', {
       base: theme === 'dark' ? 'vs-dark' : 'vs',
       inherit: true,
       rules: [],
@@ -96,7 +118,7 @@ export default function MonacoBody({
         'editorLineNumber.foreground': tokenColor(styles, '--quiet'),
       },
     })
-    editor.setTheme('req-body')
+    editor.setTheme('req-editor')
   }, [theme])
 
   return <div className="monaco-body" ref={element} />

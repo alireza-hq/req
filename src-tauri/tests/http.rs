@@ -1,5 +1,6 @@
 use std::{io::Write, sync::Arc, time::Duration};
 
+use async_compression::tokio::write::{BrotliEncoder, ZlibEncoder, ZstdEncoder};
 use flate2::{Compression, write::GzEncoder};
 use req::http::{
     Authentication, ExecutionSettings, Field, HttpEngine, HttpError, RESPONSE_LIMIT, RequestBody,
@@ -442,6 +443,79 @@ async fn compression_binary_empty_invalid_encoding_and_preview_limit() {
             .await,
         Err(HttpError::Decode)
     ));
+}
+
+#[tokio::test]
+async fn decodes_other_http_compression_layers_and_declared_charset() {
+    let bytes = [0x63, 0x61, 0x66, 0xe9];
+    let mut zlib = ZlibEncoder::new(Vec::new());
+    zlib.write_all(&bytes).await.unwrap();
+    zlib.shutdown().await.unwrap();
+    let deflate = zlib.into_inner();
+    let mut zstd = ZstdEncoder::new(Vec::new());
+    zstd.write_all(&bytes).await.unwrap();
+    zstd.shutdown().await.unwrap();
+    let zstd = zstd.into_inner();
+
+    let mut gzip = GzEncoder::new(Vec::new(), Compression::fast());
+    gzip.write_all(&bytes).unwrap();
+    let mut brotli = BrotliEncoder::new(Vec::new());
+    brotli.write_all(&gzip.finish().unwrap()).await.unwrap();
+    brotli.shutdown().await.unwrap();
+    let stacked = brotli.into_inner();
+
+    let server = serve(move |request| {
+        let (encoding, body) = if request.request_line.contains("/deflate ") {
+            ("deflate", deflate.clone())
+        } else if request.request_line.contains("/zstd ") {
+            ("zstd", zstd.clone())
+        } else {
+            ("gzip, br", stacked.clone())
+        };
+        let mut reply = Reply::text("");
+        reply.headers = vec![
+            ("Content-Type", "text/plain; charset=windows-1252".into()),
+            ("Content-Encoding", encoding.into()),
+        ];
+        reply.body = body;
+        reply
+    })
+    .await;
+    let engine = HttpEngine::new().unwrap();
+    for path in ["deflate", "zstd", "stacked"] {
+        let response = engine
+            .execute(input(format!("{}/{path}", server.url)))
+            .await
+            .unwrap();
+        assert_eq!(response.decoded_bytes, 4);
+        assert_eq!(text(response.body), "café");
+    }
+}
+
+#[tokio::test]
+async fn connection_failure_and_early_body_close_have_distinct_errors() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut buffer = [0; 1024];
+        assert!(stream.read(&mut buffer).await.unwrap() > 0);
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nx")
+            .await
+            .unwrap();
+        stream.shutdown().await.unwrap();
+    });
+    let engine = HttpEngine::new().unwrap();
+    assert_eq!(
+        engine.execute(input(&url)).await.err(),
+        Some(HttpError::ConnectionReset)
+    );
+    server.await.unwrap();
+    assert_eq!(
+        engine.execute(input(&url)).await.err(),
+        Some(HttpError::Connection)
+    );
 }
 
 #[tokio::test]

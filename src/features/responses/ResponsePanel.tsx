@@ -5,12 +5,11 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { Tabs } from '../../components/ui/Tabs'
 import { errorMessage } from '../requests/execution'
 import type { createExecutionStore } from '../requests/execution-store'
-
-export function formatBodySize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KiB`
-  return `${(bytes / 1024 ** 2).toFixed(1)} MiB`
-}
+import { formatBodySize } from './format-response'
+import { ResponseBodyView } from './ResponseBodyView'
+import { ResponseCookies } from './ResponseCookies'
+import { ResponseHeaders } from './ResponseHeaders'
+import { ResponseRoute } from './ResponseRoute'
 
 const sections = [
   { id: 'body', label: 'Body', icon: Braces, empty: 'No response yet' },
@@ -59,7 +58,7 @@ export function ResponsePanel({
                 title={
                   label === 'Size'
                     ? 'Decoded body size. Network transfer size is unavailable.'
-                    : undefined
+                    : value
                 }
               >
                 {value ?? (
@@ -81,10 +80,12 @@ export function ResponsePanel({
           options={sections}
           value={section}
         />
+        {state.kind === 'completed' && <ResponseRoute key={state.id} response={state.response} />}
       </div>
       <div
         aria-labelledby={`response-tab-${section}`}
         className="response-content"
+        data-completed={state.kind === 'completed'}
         id="response-panel"
         role="tabpanel"
         tabIndex={0}
@@ -127,45 +128,15 @@ export function ResponsePanel({
             />
           </div>
         )}
-        {response &&
-          section === 'body' &&
-          (response.body.kind === 'text' ? (
-            <pre className="response-preview">{response.body.text}</pre>
-          ) : (
-            <EmptyState
-              description="The response includes headers and status information."
-              icon={Braces}
-              title={
-                response.body.kind === 'empty' ? 'Empty response body' : 'Unsupported response body'
-              }
-            />
-          ))}
-        {response && section === 'headers' && (
-          <div className="response-preview">
-            {response.headers.map(({ name, value }, index) => (
-              <p key={index}>
-                {name} {value}
-              </p>
-            ))}
-          </div>
+        {state.kind === 'completed' && section === 'body' && (
+          <ResponseBodyView key={state.id} response={state.response} />
         )}
-        {response &&
-          section === 'cookies' &&
-          (response.cookies.length > 0 ? (
-            <div className="response-preview">
-              {response.cookies.map(({ name, value }, index) => (
-                <p key={index}>
-                  {name}={value}
-                </p>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              description="The response has no readable Set-Cookie headers."
-              icon={Cookie}
-              title="No response cookies"
-            />
-          ))}
+        {state.kind === 'completed' && section === 'headers' && (
+          <ResponseHeaders headers={state.response.headers} key={state.id} />
+        )}
+        {state.kind === 'completed' && section === 'cookies' && (
+          <ResponseCookies cookies={state.response.cookies} key={state.id} />
+        )}
       </div>
     </section>
   )
