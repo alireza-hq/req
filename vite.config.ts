@@ -7,9 +7,11 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: { __REQ_VERSION__: JSON.stringify(manifest.version) },
   clearScreen: false,
+  optimizeDeps: { entries: ['index.html'] },
   server: {
     host: '127.0.0.1',
     port: 1420,
     strictPort: true,
+    watch: { ignored: ['**/src-tauri/**', '**/.local/**', '**/.pnpm-store/**'] },
   },
 })
