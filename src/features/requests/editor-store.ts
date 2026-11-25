@@ -1,0 +1,72 @@
+import { createStore } from 'zustand'
+import type { ApiRequest, Authentication, Parameter } from './request'
+
+export type EditorSection = 'params' | 'headers' | 'body' | 'auth'
+type RequestChanges = Partial<Omit<ApiRequest, 'id' | 'name'>>
+
+type Editor = {
+  draft: ApiRequest
+  baseline: ApiRequest
+  section: EditorSection
+  update: (changes: RequestChanges) => void
+  selectSection: (section: EditorSection) => void
+  markSaved: () => void
+}
+
+function sameRows(left: Parameter[], right: Parameter[]) {
+  return (
+    left === right ||
+    (left.length === right.length &&
+      left.every((row, index) => {
+        const other = right[index]
+        return (
+          other &&
+          row.id === other.id &&
+          row.name === other.name &&
+          row.value === other.value &&
+          row.enabled === other.enabled
+        )
+      }))
+  )
+}
+
+function sameAuth(left: Authentication, right: Authentication) {
+  switch (left.kind) {
+    case 'none':
+      return right.kind === 'none'
+    case 'bearer':
+      return right.kind === 'bearer' && left.token === right.token
+    case 'basic':
+      return (
+        right.kind === 'basic' &&
+        left.username === right.username &&
+        left.password === right.password
+      )
+  }
+}
+
+export function hasUnsavedChanges({ baseline, draft }: Editor) {
+  return (
+    draft !== baseline &&
+    (draft.method !== baseline.method ||
+      draft.url !== baseline.url ||
+      draft.body.format !== baseline.body.format ||
+      draft.body.content !== baseline.body.content ||
+      !sameRows(draft.params, baseline.params) ||
+      !sameRows(draft.headers, baseline.headers) ||
+      !sameAuth(draft.auth, baseline.auth))
+  )
+}
+
+export function createEditorStore(request: ApiRequest) {
+  return createStore<Editor>()((set) => ({
+    draft: request,
+    baseline: request,
+    section: 'params',
+    update: (changes) => set(({ draft }) => ({ draft: { ...draft, ...changes } })),
+    selectSection: (section) => set({ section }),
+    markSaved: () => set(({ draft }) => ({ baseline: draft })),
+  }))
+}
+
+export type EditorStore = ReturnType<typeof createEditorStore>
