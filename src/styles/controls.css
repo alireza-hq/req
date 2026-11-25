@@ -1,0 +1,110 @@
+.select-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.select-control select {
+  width: 100%;
+  min-height: var(--control);
+  appearance: none;
+  padding: 0 29px 0 9px;
+  color: inherit;
+}
+
+.select-control select:has(option:checked) option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.select-leading,
+.select-chevron {
+  position: absolute;
+  pointer-events: none;
+  color: var(--quiet);
+}
+
+.select-leading {
+  display: grid;
+  left: 9px;
+  place-items: center;
+}
+
+.select-leading + select {
+  padding-left: 30px;
+}
+
+.select-chevron {
+  right: 9px;
+}
+
+.section-tabs {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  gap: 19px;
+  min-height: 37px;
+}
+
+.section-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.section-tab:hover,
+.section-tab[aria-selected='true'] {
+  color: var(--text);
+}
+
+.section-tab[aria-selected='true']::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--accent);
+  content: '';
+}
+
+.empty-state {
+  display: grid;
+  width: min(100%, 370px);
+  justify-items: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+}
+
+.empty-state p {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.empty-state-icon {
+  display: grid;
+  width: 46px;
+  height: 44px;
+  place-items: center;
+  margin-bottom: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--quiet);
+}
+
+.empty-state-copy {
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.empty-state[data-compact='true'] .empty-state-icon {
+  width: 35px;
+  height: 35px;
+  border-radius: 6px;
+}
