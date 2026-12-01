@@ -16,6 +16,11 @@ src-tauri/gen/
 *.postman_environment.json
 *.exe
 *.pdb
+*.msi
+*.dmg
+*.AppImage
+*.deb
+release-artifacts/
 .env
 .env.*
 .DS_Store

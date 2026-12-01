@@ -1,0 +1,119 @@
+name: Draft desktop release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: node scripts/verify-release.mjs "$GITHUB_REF_NAME"
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: windows-x64
+          - os: macos-15
+            target: macos-arm64
+          - os: macos-15-intel
+            target: macos-x64
+          - os: ubuntu-22.04
+            target: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/dependencies
+        with:
+          native: 'true'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          REQ_WINDOWS_PFX: ${{ secrets.REQ_WINDOWS_PFX }}
+          REQ_WINDOWS_PFX_PASSWORD: ${{ secrets.REQ_WINDOWS_PFX_PASSWORD }}
+        run: ./scripts/windows-sign.ps1
+      - if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+            export APPLE_SIGNING_IDENTITY=-
+          else
+            : "${APPLE_CERTIFICATE_PASSWORD:?Missing certificate password}"
+            : "${APPLE_SIGNING_IDENTITY:?Missing Apple signing identity}"
+            : "${APPLE_ID:?Missing notarization Apple ID}"
+            : "${APPLE_PASSWORD:?Missing notarization app password}"
+            : "${APPLE_TEAM_ID:?Missing notarization team ID}"
+          fi
+          pnpm tauri build --ci -- --locked
+      - if: runner.os == 'Linux'
+        run: pnpm tauri build --ci -- --locked
+      - run: node scripts/collect-release.mjs ${{ matrix.target }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: req-${{ matrix.target }}
+          path: release-artifacts/
+          if-no-files-found: error
+          compression-level: 0
+
+  draft:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: req-*
+          path: release-artifacts
+          merge-multiple: true
+      - name: Verify the checksums
+        shell: bash
+        working-directory: release-artifacts
+        run: |
+          for target in windows-x64 macos-arm64 macos-x64 linux-x64; do
+            sha256sum --strict -c "SHA256SUMS-$target.txt"
+          done
+      - name: Create the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release_args=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then release_args+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft "${release_args[@]}" \
+            --title "Req ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md release-artifacts/*
