@@ -75,9 +75,7 @@ pub fn start_request(
                 outcome,
                 duration_ms,
             };
-            database
-                .enqueue(move |store| store.record_execution(record))
-                .await;
+            database.enqueue_history(record);
         }
         // The window may already have closed. Never log IPC errors or response data.
         let _ = on_complete.send(result);

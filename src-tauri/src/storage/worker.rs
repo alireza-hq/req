@@ -40,16 +40,10 @@ impl Database {
         result.await.map_err(|_| StoreError::Unavailable)?
     }
 
-    pub async fn enqueue(
-        &self,
-        operation: impl FnOnce(&mut Store) -> StoreResult<()> + Send + 'static,
-    ) {
-        let _ = self
-            .queue
-            .send(Box::new(move |store, path| {
-                let _ = initialize(store, path).and_then(operation);
-            }))
-            .await;
+    pub fn enqueue_history(&self, record: super::RecordExecution) {
+        let _ = self.queue.try_send(Box::new(move |store, path| {
+            let _ = initialize(store, path).and_then(|store| store.record_execution(record));
+        }));
     }
 }
 
