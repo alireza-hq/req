@@ -61,6 +61,8 @@ pub enum RequestSecret {
     Auth { mode: String },
     Parameter { id: String },
     Header { id: String },
+    Url,
+    Body,
 }
 
 pub(super) fn acceptable_slots(config: &RequestConfiguration) -> Vec<String> {
@@ -70,6 +72,12 @@ pub(super) fn acceptable_slots(config: &RequestConfiguration) -> Vec<String> {
         .into_iter()
         .map(str::to_owned)
         .collect();
+    if config.url_session_only {
+        entries.push("url".into());
+    }
+    if !config.keep_body && !matches!(config.body.format, super::BodyFormat::None) {
+        entries.push("body".into());
+    }
     for (prefix, values) in [("param", &config.params), ("header", &config.headers)] {
         entries.extend(
             values
@@ -235,6 +243,8 @@ impl Store {
             }
             RequestSecret::Parameter { id } => format!("param:{id}"),
             RequestSecret::Header { id } => format!("header:{id}"),
+            RequestSecret::Url => "url".into(),
+            RequestSecret::Body => "body".into(),
         };
         if !acceptable_slots(&configuration).contains(&slot) {
             return Err(StoreError::InvalidInput {

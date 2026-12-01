@@ -266,7 +266,24 @@ impl Store {
             .transpose()
             .map_err(prepare_error)?
             .unwrap_or_default();
-        let url = resolver.expand(&input.url)?;
+        let configured = |slot: &str| -> Result<Option<String>, HttpError> {
+            if let Some(id) = &scope.request_id
+                && slots.iter().any(|entry| entry == slot)
+            {
+                return self
+                    .read_secret(&SecretOwner::new(workspace, "request", id, slot))
+                    .map(Some)
+                    .map_err(prepare_error);
+            }
+            Ok(None)
+        };
+        let url = if input.url.is_empty()
+            && let Some(text) = configured("url")?
+        {
+            crate::variables::Expanded { text, secret: true }
+        } else {
+            resolver.expand(&input.url)?
+        };
         input.url = url.text;
         let mut privacy = RequestPrivacy {
             url: scope.hide_url || url.secret || url_has_sensitive_query(&input.url),
@@ -315,7 +332,13 @@ impl Store {
             }
         }
         if let RequestBody::Json { content } | RequestBody::Text { content } = &mut input.body {
-            let expanded = resolver.expand(content)?;
+            let expanded = if content.is_empty()
+                && let Some(text) = configured("body")?
+            {
+                crate::variables::Expanded { text, secret: true }
+            } else {
+                resolver.expand(content)?
+            };
             *content = expanded.text;
             privacy.body = expanded.secret;
         }
@@ -701,5 +724,82 @@ mod tests {
             )
             .unwrap();
         assert!(matches!(resolved.auth, Authentication::Bearer { token } if token == "explicit"));
+    }
+
+    #[test]
+    fn only_a_saved_private_field_can_use_a_scoped_credential_slot() {
+        use crate::storage::{BodyFormat, RequestSecret, TreeChange, WorkspaceChange};
+
+        let (_directory, mut store, scope, _, _) = setup();
+        let workspace = &scope.workspace_id;
+        let id = scope.request_id.as_deref().unwrap();
+        let mut saved = store.load_request(workspace, id).unwrap();
+        saved.configuration.url_session_only = true;
+        saved.configuration.body.format = BodyFormat::Text;
+        saved.configuration.keep_body = false;
+        store
+            .change_tree(
+                workspace,
+                TreeChange::SaveRequest {
+                    request: Box::new(saved),
+                    destination: None,
+                },
+            )
+            .unwrap();
+        store
+            .save_request_secret(
+                workspace,
+                id,
+                RequestSecret::Url,
+                SecretChange::Session {
+                    value: "https://private.example/path".into(),
+                },
+            )
+            .unwrap();
+        store
+            .save_request_secret(
+                workspace,
+                id,
+                RequestSecret::Body,
+                SecretChange::Session {
+                    value: "private-body".into(),
+                },
+            )
+            .unwrap();
+        let other = store
+            .change_workspace(WorkspaceChange::Create {
+                name: "Other".into(),
+                description: None,
+            })
+            .unwrap();
+        let other = &other
+            .workspaces
+            .iter()
+            .find(|row| row.id != *workspace)
+            .unwrap()
+            .id;
+        assert!(
+            store
+                .save_request_secret(other, id, RequestSecret::Url, SecretChange::Clear)
+                .is_err()
+        );
+        let mut draft = input(
+            Authentication::None,
+            RequestBody::Text {
+                content: String::new(),
+            },
+        );
+        draft.url.clear();
+        draft.params.clear();
+        draft.headers.clear();
+        let (resolved, privacy) = store
+            .resolve_request(draft, &scope, &ExecutionContext::default())
+            .unwrap();
+        assert_eq!(resolved.url, "https://private.example/path");
+        assert!(
+            matches!(resolved.body, RequestBody::Text { content } if content == "private-body")
+        );
+        assert!(privacy.url && privacy.body);
+        assert!(store.load_request(workspace, id).unwrap().url.is_empty());
     }
 }

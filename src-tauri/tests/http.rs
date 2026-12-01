@@ -615,6 +615,70 @@ async fn timeout_covers_body_and_requests_run_concurrently() {
 }
 
 #[tokio::test]
+async fn concurrent_requests_keep_their_own_environment_snapshots() {
+    use req::storage::{
+        EnvironmentChange, ExecutionContext, ExecutionScope, SecretChange, Store, VariableInput,
+        VariableScope,
+    };
+
+    let barrier = Arc::new(Barrier::new(2));
+    let server = serve(move |request| Reply {
+        barrier: Some(barrier.clone()),
+        ..Reply::text(request.request_line.clone())
+    })
+    .await;
+    let path = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&path.path().join("concurrency.sqlite3")).unwrap();
+    let workspace_id = store.initialize(None).unwrap().active_id;
+    let scope = ExecutionScope {
+        workspace_id,
+        request_id: None,
+        hide_url: false,
+    };
+    let mut sends = Vec::new();
+    for (name, value) in [("Dev", "dev"), ("Stage", "stage")] {
+        let state = store
+            .change_environment(
+                &scope.workspace_id,
+                EnvironmentChange::Create { name: name.into() },
+            )
+            .unwrap();
+        let id = state.environments.last().unwrap().id.clone();
+        store
+            .save_variable(
+                &scope.workspace_id,
+                VariableInput {
+                    id: None,
+                    scope: VariableScope::Environment { id: id.clone() },
+                    name: "path".into(),
+                    value: Some(value.into()),
+                    description: None,
+                    enabled: true,
+                    secret: false,
+                },
+                SecretChange::Keep,
+            )
+            .unwrap();
+        let template = input(format!("{}/{{{{path}}}}", server.url));
+        let context = ExecutionContext {
+            environment_id: Some(id),
+            ..Default::default()
+        };
+        sends.push(store.resolve_request(template, &scope, &context).unwrap());
+    }
+    let mut sends = sends.into_iter();
+    let (first, first_privacy) = sends.next().unwrap();
+    let (second, second_privacy) = sends.next().unwrap();
+    let engine = HttpEngine::new().unwrap();
+    let (first, second) = tokio::join!(
+        engine.execute_protected(first, first_privacy),
+        engine.execute_protected(second, second_privacy),
+    );
+    assert!(text(first.unwrap().body).starts_with("GET /dev "));
+    assert!(text(second.unwrap().body).starts_with("GET /stage "));
+}
+
+#[tokio::test]
 async fn invalid_requests_return_safe_structured_errors() {
     let engine = HttpEngine::new().unwrap();
     for (url, error) in [
