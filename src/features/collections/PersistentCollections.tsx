@@ -98,8 +98,11 @@ export function PersistentCollections({ tree }: { tree: Tree }) {
   const { expanded, filter, setFilter, toggleFolder } = useWorkspace()
   const activeId = useRequestTabs((state) => state.activeId)
   const roots = useMemo(() => treeNodes(tree), [tree])
-  const visible = filterNodes(roots, filter)
-  const displayed = flattenNodes(visible, filter.trim() ? undefined : expanded)
+  const visible = useMemo(() => filterNodes(roots, filter), [roots, filter])
+  const displayed = useMemo(
+    () => flattenNodes(visible, filter.trim() ? undefined : expanded),
+    [visible, filter, expanded],
+  )
   const [focused, setFocused] = useState<string | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)

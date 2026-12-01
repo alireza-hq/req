@@ -5,6 +5,11 @@ export function bodyLanguage(contentType: string | null) {
   return type === 'text/html' ? 'html' : 'plaintext'
 }
 
+export function responseEditorLanguage(contentType: string | null, length: number) {
+  // Keep the full source searchable while avoiding language workers on large responses.
+  return length > 1024 ** 2 ? 'plaintext' : bodyLanguage(contentType)
+}
+
 export function formatBodySize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KiB`

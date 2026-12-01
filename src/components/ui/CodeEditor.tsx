@@ -58,6 +58,7 @@ export default function CodeEditor({
 }: CodeEditorProps) {
   const element = useRef<HTMLDivElement>(null)
   const instanceRef = useRef<editor.IStandaloneCodeEditor>(null)
+  const modelValue = useRef('')
   const theme = usePreferences((state) => state.theme)
   const initial = useEffectEvent(() => ({ value, language, label, placeholder, readOnly, wrap }))
   const update = useEffectEvent((text: string) => {
@@ -68,6 +69,7 @@ export default function CodeEditor({
     if (!element.current) return
     const current = initial()
     const model = editor.createModel(current.value, current.language)
+    modelValue.current = current.value
     const instance = editor.create(element.current, {
       ariaLabel: current.label,
       automaticLayout: true,
@@ -87,12 +89,18 @@ export default function CodeEditor({
       wordWrap: current.wrap ? 'on' : 'off',
     })
     instanceRef.current = instance
-    const change = model.onDidChangeContent(() => update(model.getValue()))
+    const change = current.readOnly
+      ? undefined
+      : model.onDidChangeContent(() => {
+          modelValue.current = model.getValue()
+          update(modelValue.current)
+        })
 
     return () => {
-      change.dispose()
+      change?.dispose()
       instance.dispose()
       model.dispose()
+      modelValue.current = ''
       instanceRef.current = null
     }
   }, [])
@@ -101,7 +109,10 @@ export default function CodeEditor({
     const model = instanceRef.current?.getModel()
     if (!model) return
     if (model.getLanguageId() !== language) editor.setModelLanguage(model, language)
-    if (model.getValue() !== value) model.setValue(value)
+    if (modelValue.current !== value) {
+      modelValue.current = value
+      model.setValue(value)
+    }
   }, [language, value])
 
   useEffect(() => {

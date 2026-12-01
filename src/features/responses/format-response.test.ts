@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bodyLanguage, formatBodySize, prettyJson } from './format-response'
+import { bodyLanguage, formatBodySize, prettyJson, responseEditorLanguage } from './format-response'
 
 describe('response formatting', () => {
   it('formats JSON without changing numbers, duplicate keys, or escaped strings', () => {
@@ -34,5 +34,11 @@ describe('response formatting', () => {
     expect(bodyLanguage(null)).toBe('plaintext')
     expect(formatBodySize(1_536)).toBe('1.5 KiB')
     expect(formatBodySize(25 * 1024 ** 2)).toBe('25.0 MiB')
+  })
+
+  it('uses a plain-text model for large response bodies', () => {
+    expect(responseEditorLanguage('application/json', 1024 ** 2)).toBe('json')
+    expect(responseEditorLanguage('application/json', 1024 ** 2 + 1)).toBe('plaintext')
+    expect(responseEditorLanguage('text/html', 12 * 1024 ** 2)).toBe('plaintext')
   })
 })

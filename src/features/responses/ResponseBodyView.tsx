@@ -3,7 +3,7 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { CopyResponseButton } from './CopyResponseButton'
-import { bodyLanguage, prettyJson } from './format-response'
+import { bodyLanguage, prettyJson, responseEditorLanguage } from './format-response'
 import type { HttpResponse } from './http-response'
 
 const CodeEditor = lazy(() => import('../../components/ui/CodeEditor'))
@@ -77,7 +77,7 @@ function TextBody({
         <CodeEditor
           findRequest={findRequest + findFromShortcut}
           label="Response body"
-          language={language}
+          language={responseEditorLanguage(contentType, displayed.length)}
           readOnly
           value={displayed}
           wrap={wrap}
