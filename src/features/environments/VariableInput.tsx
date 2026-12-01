@@ -29,7 +29,8 @@ export function VariableInput({ value, onChange, variables, ref, ...props }: Pro
 
   function choose(name: string) {
     if (caret === null || !prefix) return
-    const next = `${value.slice(0, prefix.index)}{{${name}}}${value.slice(caret)}`
+    const tail = value.slice(caret).replace(/^[A-Za-z0-9_.-]*\s*\}\}/, '')
+    const next = `${value.slice(0, prefix.index)}{{${name}}}${tail}`
     onChange(next)
     setCaret(null)
     requestAnimationFrame(() =>

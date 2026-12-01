@@ -7,7 +7,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: { __REQ_VERSION__: JSON.stringify(manifest.version) },
   clearScreen: false,
-  optimizeDeps: { entries: ['index.html'] },
+  optimizeDeps: {
+    entries: ['index.html'],
+    include: ['monaco-editor/editor/contrib/suggest/browser/suggestController'],
+  },
   server: {
     host: '127.0.0.1',
     port: 1420,

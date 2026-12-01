@@ -5,6 +5,7 @@ import 'monaco-editor/editor/contrib/codelens/browser/codeLensCache'
 import 'monaco-editor/editor/contrib/clipboard/browser/clipboard'
 import 'monaco-editor/editor/contrib/inlayHints/browser/inlayHintsContribution'
 import 'monaco-editor/editor/contrib/placeholderText/browser/placeholderText.contribution'
+import 'monaco-editor/editor/contrib/suggest/browser/suggestController'
 import 'monaco-editor/editor/contrib/suggest/browser/suggestMemory'
 import 'monaco-editor/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode'
 import 'monaco-editor/platform/actionWidget/browser/actionWidget'
@@ -150,15 +151,15 @@ export default function CodeEditor({
       triggerCharacters: ['{'],
       provideCompletionItems(candidate, position) {
         if (candidate !== model) return { suggestions: [] }
-        const prefix = variablePrefix(
-          candidate.getLineContent(position.lineNumber).slice(0, position.column - 1),
-        )
+        const line = candidate.getLineContent(position.lineNumber)
+        const prefix = variablePrefix(line.slice(0, position.column - 1))
         if (!prefix) return { suggestions: [] }
+        const suffix = /^[A-Za-z0-9_.-]*\s*\}\}/.exec(line.slice(position.column - 1))
         const range = new Range(
           position.lineNumber,
           prefix.index + 1,
           position.lineNumber,
-          position.column,
+          position.column + (suffix?.[0].length ?? 0),
         )
         return {
           suggestions: variables
@@ -166,6 +167,7 @@ export default function CodeEditor({
             .map(({ name, source }) => ({
               label: name,
               detail: source,
+              filterText: `${prefix[0].slice(0, prefix[0].length - (prefix[1]?.length ?? 0))}${name}`,
               kind: languages.CompletionItemKind.Variable,
               insertText: `{{${name}}}`,
               range,
