@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a problem with Req using synthetic data.
+title: '[Bug]: '
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Req version
+      description: Open Settings and look under About Req.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS, architecture, and installation method
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps and expected behavior
+      description: Use synthetic requests. Remove credentials, private addresses and request or response data.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened
+      description: Include sanitized errors or screenshots if helpful.
+    validations:
+      required: true

@@ -1,6 +1,6 @@
 # Contributing to Req
 
-Follow the platform setup, then run `pnpm install --frozen-lockfile`. The prepare script configures the repository-local hooks. If you installed in a CI environment, run `pnpm prepare` locally to configure them. [Platform prerequisites](README.md#getting-started)
+Follow the platform setup, then run `pnpm install --frozen-lockfile`. The prepare script configures the repository-local hooks. If you installed in a CI environment, run `pnpm prepare` locally to configure them. [Platform prerequisites](README.md#develop)
 
 ## Development commands
 
@@ -27,6 +27,8 @@ For desktop storage testing, pass `--config` with a local Tauri config override 
 Use the injectable credential provider in Rust tests. For an OS credential smoke test, create a temporary secret in the isolated database, restart with the same database, send against a loopback fixture, and delete the test owner. Verify that only the namespaced test credential was removed. Use `.\.local\native.cmd pnpm tauri dev` on Windows when the checkout has the workspace-local toolchain.
 
 For portability smoke tests, keep synthetic source files and generated exports under `.local/`. Verify the native open and save dialogs with the isolated desktop app, send imported requests to a loopback fixture, and restore an exported backup after restarting with the isolated database. Use `pnpm tauri build --no-bundle --config <test-config>` to test the standalone build with the same isolation. Keep private backups and export fixtures out of Git.
+
+Use a unique app identifier and installation directory for installer tests. Check that the installer can launch Req and that uninstallation keeps its isolated database by default. Share only synthetic screenshots in public docs. Maintain the editable SVGs in `public/brand` and regenerate desktop icons with `pnpm tauri icon`. [Packaging and release checks](docs/releasing.md)
 
 ## Commits
 

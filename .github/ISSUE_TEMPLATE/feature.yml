@@ -1,0 +1,17 @@
+name: Feature request
+description: Describe a workflow that Req could improve.
+title: '[Feature]: '
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow and problem
+      description: Describe what you are trying to accomplish.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+    validations:
+      required: true
