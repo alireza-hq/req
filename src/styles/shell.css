@@ -123,7 +123,10 @@
   pointer-events: none;
 }
 
-.activity-button:is(:hover, :focus-visible) .activity-tooltip {
+.activity-button:not([aria-current]):is(:hover, :focus-visible) .activity-tooltip,
+.workspace-grid[data-sidebar='hidden']
+  .activity-button:is(:hover, :focus-visible)
+  .activity-tooltip {
   display: block;
 }
 

@@ -1,16 +1,21 @@
 import { Moon, Sun } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
-import { modifierLabel, shortcutUsesShift } from '../../lib/platform'
+import { isApplePlatform } from '../../lib/platform'
+import { shortcutReference } from '../../lib/shortcuts'
 import { usePreferences } from '../../stores/preferences'
 import { ExecutionFields } from '../requests/ExecutionFields'
 
-export const shortcuts = {
-  t: 'New request',
-  w: 'Close request',
-  s: 'Save in this session',
-  k: 'Filter collections',
-  enter: 'Send request',
-}
+const isWindows = navigator.platform.startsWith('Win')
+const database = isWindows
+  ? '%LOCALAPPDATA%\\app.req.desktop\\req.sqlite3'
+  : isApplePlatform
+    ? '~/Library/Application Support/app.req.desktop/req.sqlite3'
+    : '${XDG_DATA_HOME:-~/.local/share}/app.req.desktop/req.sqlite3'
+const credentialStore = isWindows
+  ? 'Windows Credential Manager'
+  : isApplePlatform
+    ? 'macOS Keychain'
+    : 'your desktop Secret Service'
 
 export function SettingsPanel() {
   const theme = usePreferences((state) => state.theme)
@@ -21,7 +26,9 @@ export function SettingsPanel() {
   return (
     <>
       <div className="sidebar-heading">
-        <h2 id="sidebar-heading">Settings</h2>
+        <h2 id="sidebar-heading" tabIndex={-1}>
+          Settings
+        </h2>
       </div>
       <div className="settings-panel">
         <section aria-labelledby="theme-heading">
@@ -36,26 +43,45 @@ export function SettingsPanel() {
           </div>
         </section>
         <section aria-labelledby="execution-heading">
-          <h3 id="execution-heading">Request defaults</h3>
+          <h3 id="execution-heading">HTTP execution</h3>
           <ExecutionFields onChange={setExecution} settings={execution} />
           <p className="execution-note">TLS verification is enabled.</p>
+        </section>
+        <section aria-labelledby="privacy-heading">
+          <h3 id="privacy-heading">Privacy and storage</h3>
+          <p>Req saves workspaces and sanitized request history in a local SQLite database.</p>
+          <code className="settings-path">{database}</code>
+          <p>
+            Opted-in secrets use {credentialStore}. Session-only values and response bodies stay in
+            memory.
+          </p>
         </section>
         <section aria-labelledby="shortcuts-heading">
           <h3 id="shortcuts-heading">Keyboard shortcuts</h3>
           <dl className="shortcut-list">
-            {Object.entries(shortcuts).map(([key, action]) => (
-              <div key={key}>
-                <dt>{action}</dt>
+            {shortcutReference.map(({ label, keys }) => (
+              <div key={label}>
+                <dt>{label}</dt>
                 <dd>
-                  <kbd>
-                    {modifierLabel}
-                    {shortcutUsesShift(key) ? ' Shift' : ''}{' '}
-                    {key === 'enter' ? 'Enter' : key.toUpperCase()}
-                  </kbd>
+                  <kbd>{keys}</kbd>
                 </dd>
               </div>
             ))}
           </dl>
+        </section>
+        <section aria-labelledby="about-heading">
+          <h3 id="about-heading">About Req</h3>
+          <div className="settings-brand">
+            <img src="/brand/req-mark.svg" width={32} height={32} alt="" />
+            <strong>
+              Req <span>v{__REQ_VERSION__}</span>
+            </strong>
+          </div>
+          <p>A fast, local-first, open-source API client.</p>
+          <p>
+            Licensed under the MIT License. Built with Tauri, React, Monaco Editor, and SQLite.
+            Icons by Lucide.
+          </p>
         </section>
       </div>
     </>

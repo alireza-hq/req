@@ -10,7 +10,7 @@ export const activityDetails = {
   settings: { label: 'Settings', icon: Settings2 },
 } satisfies Record<Activity, { label: string; icon: LucideIcon }>
 
-export function ActivityBar() {
+export function ActivityBar({ openSidebar }: { openSidebar: () => void }) {
   const activity = useWorkspace((state) => state.activity)
   const selectActivity = useWorkspace((state) => state.selectActivity)
 
@@ -26,7 +26,11 @@ export function ActivityBar() {
             className="activity-button"
             data-activity={id}
             key={id}
-            onClick={() => selectActivity(id)}
+            onClick={() => {
+              selectActivity(id)
+              openSidebar()
+            }}
+            title={label}
             type="button"
           >
             <Icon aria-hidden="true" size={19} strokeWidth={1.7} />

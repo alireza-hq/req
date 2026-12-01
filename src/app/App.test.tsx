@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestTabs } from '../features/requests/tabs-store'
-import { isApplePlatform, shortcutUsesShift } from '../lib/platform'
+import { isApplePlatform } from '../lib/platform'
 import { REQUEST_PERCENT, SIDEBAR_WIDTH, useLayout } from '../stores/layout'
 import { usePreferences } from '../stores/preferences'
 import { useWorkspace } from '../stores/workspace'
@@ -10,7 +10,7 @@ import { App } from './App'
 
 const command = isApplePlatform ? 'Meta' : 'Control'
 const shortcut = (key: string) =>
-  shortcutUsesShift(key)
+  isApplePlatform && key === 'w'
     ? `{${command}>}{Shift>}${key}{/Shift}{/${command}}`
     : `{${command}>}${key}{/${command}}`
 
@@ -49,6 +49,32 @@ afterEach(() => {
 })
 
 describe('desktop workspace', () => {
+  it('cycles tabs without losing the draft and restores the sidebar from a shortcut', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.keyboard(shortcut('t'))
+    const url = screen.getByRole('textbox', { name: 'Request URL' })
+    await user.type(url, 'https://example.test/unsaved')
+    await user.keyboard('{Control>}{Tab}{/Control}')
+    expect(screen.getByRole('tab', { name: 'GET List users' })).toHaveProperty(
+      'ariaSelected',
+      'true',
+    )
+    await user.keyboard('{Control>}{Shift>}{Tab}{/Shift}{/Control}')
+    expect(screen.getByRole('textbox', { name: 'Request URL' })).toHaveProperty(
+      'value',
+      'https://example.test/unsaved',
+    )
+
+    await user.keyboard(shortcut('b'))
+    expect(screen.queryByRole('complementary')).toBeNull()
+    await user.keyboard(shortcut(','))
+    expect(screen.getByRole('heading', { name: 'About Req' })).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeDefined()
+    await user.keyboard(shortcut('k'))
+    expect(screen.getByRole('textbox', { name: 'Filter collections' })).toBeDefined()
+  })
+
   it('switches sidebar views, selects environments and persists the theme', async () => {
     const user = userEvent.setup()
     render(<App />)

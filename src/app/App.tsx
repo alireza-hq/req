@@ -23,7 +23,7 @@ import { ResponsePanel } from '../features/responses/ResponsePanel'
 import { persistentStorageAvailable } from '../features/storage/api'
 import { SaveRequestDialog } from '../features/storage/SaveRequestDialog'
 import { observeLocalPreferences, useLocalWorkspace } from '../features/storage/store'
-import { isApplePlatform, shortcutUsesShift } from '../lib/platform'
+import { shortcutFor } from '../lib/shortcuts'
 import { REQUEST_PERCENT, SIDEBAR_WIDTH, useLayout } from '../stores/layout'
 import { usePreferences } from '../stores/preferences'
 import { useWorkspace } from '../stores/workspace'
@@ -70,6 +70,7 @@ function WorkspaceApp() {
   const { sidebarWidth, requestPercent, setSidebarWidth, setRequestPercent } = useLayout()
   const active = useRequestTabs((state) => state.tabs.find(({ id }) => id === state.activeId))
   const [pending, setPending] = useState<{ id: string; name: string } | null>(null)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [message, setMessage] = useState('')
   const [saveTarget, setSaveTarget] = useState<typeof active>(undefined)
   const { data, busy, switching, error } = useLocalWorkspace()
@@ -184,40 +185,56 @@ function WorkspaceApp() {
   }, [message])
 
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
-    const modifier = isApplePlatform
-      ? event.metaKey && !event.ctrlKey
-      : event.ctrlKey && !event.metaKey
-    const key = event.key.toLowerCase()
-    if (
-      !modifier ||
-      event.altKey ||
-      event.shiftKey !== shortcutUsesShift(key) ||
-      event.isComposing ||
-      pending ||
-      switching ||
-      document.querySelector('dialog[open]')
-    )
-      return
-    if (key !== 't' && key !== 'w' && key !== 's' && key !== 'k' && key !== 'enter') return
+    const action = shortcutFor(event)
+    if (!action || pending || switching || document.querySelector('dialog[open]')) return
+    if (action === 'find' || (action === 'import' && !data)) return
     event.preventDefault()
     if (event.repeat) return
 
-    switch (key) {
-      case 't':
+    switch (action) {
+      case 'new':
         openNew()
         break
-      case 'w':
+      case 'close':
         if (active) confirmClose(active.id)
         break
-      case 's':
+      case 'save':
         save()
         break
-      case 'k':
+      case 'search':
+        setSidebarOpen(true)
         useWorkspace.getState().selectActivity('collections')
         focusNextFrame('collection-search')
         break
-      case 'enter':
+      case 'send':
         send()
+        break
+      case 'next':
+      case 'previous': {
+        const { tabs, activeId, select } = requestTabs.getState()
+        if (tabs.length < 2) break
+        const index = tabs.findIndex(({ id }) => id === activeId)
+        const offset = action === 'next' ? 1 : -1
+        const target = tabs[(index + offset + tabs.length) % tabs.length]
+        if (target) {
+          select(target.id)
+          focusNextFrame(`request-tab-${target.id}`)
+        }
+        break
+      }
+      case 'import':
+        openTransfer({ kind: 'import' })
+        break
+      case 'sidebar':
+        setSidebarOpen((open) => !open)
+        if (sidebarOpen && document.activeElement?.closest('#workspace-sidebar')) {
+          focusNextFrame(active ? `request-tab-${active.id}` : 'new-request-tab')
+        }
+        break
+      case 'settings':
+        setSidebarOpen(true)
+        useWorkspace.getState().selectActivity('settings')
+        focusNextFrame('sidebar-heading')
         break
     }
   })
@@ -230,23 +247,32 @@ function WorkspaceApp() {
 
   return (
     <div className="app-shell">
-      <TitleBar />
+      <TitleBar sidebarOpen={sidebarOpen} toggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
       <div
         className="workspace-grid"
+        data-sidebar={sidebarOpen ? 'shown' : 'hidden'}
         inert={switching}
-        style={{ gridTemplateColumns: `46px ${sidebarWidth}px 5px minmax(0, 1fr)` }}
+        style={{
+          gridTemplateColumns: sidebarOpen
+            ? `46px min(${sidebarWidth}px, 43vw) 5px minmax(0, 1fr)`
+            : '46px minmax(0, 1fr)',
+        }}
       >
-        <ActivityBar />
-        <Sidebar />
-        <ResizeHandle
-          axis="x"
-          controls="workspace-sidebar"
-          label="Resize sidebar"
-          max={SIDEBAR_WIDTH.max}
-          min={SIDEBAR_WIDTH.min}
-          onChange={setSidebarWidth}
-          value={sidebarWidth}
-        />
+        <ActivityBar openSidebar={() => setSidebarOpen(true)} />
+        {sidebarOpen && (
+          <>
+            <Sidebar />
+            <ResizeHandle
+              axis="x"
+              controls="workspace-sidebar"
+              label="Resize sidebar"
+              max={SIDEBAR_WIDTH.max}
+              min={SIDEBAR_WIDTH.min}
+              onChange={setSidebarWidth}
+              value={sidebarWidth}
+            />
+          </>
+        )}
         <main aria-label="Request workspace" className="workspace-editor">
           <RequestTabs onClose={confirmClose} onNew={openNew} />
           {active ? (

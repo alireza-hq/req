@@ -9,6 +9,7 @@
   display: flex;
   min-height: 33px;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 10px;
   padding: 3px 16px 0;
@@ -44,6 +45,10 @@
   gap: 5px;
 }
 
+.response-metrics div:first-child {
+  flex: none;
+}
+
 .response-metrics dd {
   overflow: hidden;
   color: var(--muted);
@@ -68,6 +73,15 @@
 
 .response-metrics dd[data-category='5'] {
   color: var(--danger);
+}
+
+.response-metrics dd[data-category] {
+  max-width: 18ch;
+  border: 1px solid color-mix(in srgb, currentColor 32%, var(--border));
+  border-radius: var(--radius);
+  padding: 2px 6px;
+  background: color-mix(in srgb, currentColor 8%, var(--surface));
+  font-weight: 650;
 }
 
 .response-tabs {

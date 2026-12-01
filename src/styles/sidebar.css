@@ -163,15 +163,51 @@
 
 .settings-panel {
   display: grid;
-  gap: 20px;
-  padding: 0 12px 12px;
+  gap: 14px;
+  padding: 0 12px 16px;
+}
+
+.settings-panel section + section {
+  border-top: 1px solid var(--border);
+  padding-top: 13px;
 }
 
 .settings-panel h3 {
   margin-bottom: 8px;
   color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.settings-panel p {
+  color: var(--muted);
   font-size: 12px;
-  font-weight: 600;
+  line-height: 1.55;
+}
+
+.settings-panel p + p {
+  margin-top: 6px;
+}
+
+.settings-path {
+  display: block;
+  margin: 6px 0;
+  color: var(--text);
+  font: 11px/1.45 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.settings-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.settings-brand span {
+  margin-inline-start: 4px;
+  color: var(--muted);
+  font: 11px var(--font-mono);
 }
 
 .theme-options {
@@ -194,6 +230,8 @@
 
 .shortcut-list > div {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
   gap: 5px;
 }

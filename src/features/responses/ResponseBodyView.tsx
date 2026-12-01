@@ -12,10 +12,12 @@ function TextBody({
   text,
   contentType,
   truncated,
+  findFromShortcut,
 }: {
   text: string
   contentType: string | null
   truncated: boolean
+  findFromShortcut: number
 }) {
   const [raw, setRaw] = useState(false)
   const [wrap, setWrap] = useState(text.length <= 1024 ** 2)
@@ -73,7 +75,7 @@ function TextBody({
         }
       >
         <CodeEditor
-          findRequest={findRequest}
+          findRequest={findRequest + findFromShortcut}
           label="Response body"
           language={language}
           readOnly
@@ -85,7 +87,13 @@ function TextBody({
   )
 }
 
-export function ResponseBodyView({ response }: { response: HttpResponse }) {
+export function ResponseBodyView({
+  response,
+  findFromShortcut,
+}: {
+  response: HttpResponse
+  findFromShortcut: number
+}) {
   switch (response.body.kind) {
     case 'empty':
       return (
@@ -119,6 +127,7 @@ export function ResponseBodyView({ response }: { response: HttpResponse }) {
       return (
         <TextBody
           contentType={response.contentType}
+          findFromShortcut={findFromShortcut}
           text={response.body.text}
           truncated={response.truncated}
         />

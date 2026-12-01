@@ -1,8 +1,9 @@
 import { Braces, CircleAlert, Cookie, List, Radio, Square } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { useStore } from 'zustand'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Tabs } from '../../components/ui/Tabs'
+import { shortcutFor } from '../../lib/shortcuts'
 import { errorMessage } from '../requests/execution'
 import type { createExecutionStore } from '../requests/execution-store'
 import { formatBodySize } from './format-response'
@@ -28,6 +29,31 @@ export function ResponsePanel({
   const state = useStore(execution, ({ state }) => state)
   const current = sections.find((item) => item.id === section) ?? sections[0]
   const response = state.kind === 'completed' ? state.response : undefined
+  const [find, setFind] = useState<{ responseId: string; count: number }>()
+
+  const findShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      shortcutFor(event) !== 'find' ||
+      state.kind !== 'completed' ||
+      state.response.body.kind !== 'text' ||
+      document.querySelector('dialog[open], .workspace-grid[inert]')
+    )
+      return
+    event.preventDefault()
+    if (event.repeat) return
+    const responseId = state.id
+    selectSection('body')
+    setFind((previous) => ({
+      responseId,
+      count: previous?.responseId === responseId ? previous.count + 1 : 1,
+    }))
+  })
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => findShortcut(event)
+    window.addEventListener('keydown', listener, true)
+    return () => window.removeEventListener('keydown', listener, true)
+  }, [])
 
   return (
     <section aria-labelledby="response-heading" className="response-panel">
@@ -129,7 +155,11 @@ export function ResponsePanel({
           </div>
         )}
         {state.kind === 'completed' && section === 'body' && (
-          <ResponseBodyView key={state.id} response={state.response} />
+          <ResponseBodyView
+            key={state.id}
+            findFromShortcut={find?.responseId === state.id ? find.count : 0}
+            response={state.response}
+          />
         )}
         {state.kind === 'completed' && section === 'headers' && (
           <ResponseHeaders headers={state.response.headers} key={state.id} />
