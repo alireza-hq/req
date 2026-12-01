@@ -20,8 +20,10 @@ Follow the platform setup, then run `pnpm install --frozen-lockfile`. The prepar
 | `pnpm rust:lint`    | Run Clippy with warnings treated as errors      |
 | `pnpm rust:test`    | Run Rust tests with the locked dependency graph |
 
-GitHub Actions runs the frontend checks and validates Rust on Linux, macOS, and Windows. Native HTTP tests use loopback servers and an in-memory TLS fixture. Frontend integration tests mock only the native request boundary and the browser-only editor. For IPC or response viewer changes, exercise real requests from the desktop app against a local server. Check both themes, keyboard navigation, and cancellation while a second tab runs.
+GitHub Actions runs the frontend checks and validates Rust on Linux, macOS, and Windows. Native HTTP tests use loopback servers and an in-memory TLS fixture. Storage tests create temporary databases and cover migrations, isolation, credential exclusion, and reopen behavior. Frontend tests mock the native IPC boundary and the browser-only editor.
+
+For desktop storage testing, pass `--config` with a local Tauri config override that sets `app.appDirectoriesOverride` to a new absolute test directory. On Windows, use a separate `WEBVIEW2_USER_DATA_FOLDER` for the WebView profile. Use the same isolated directories for both launches of the test app to check restart behavior. For HTTP changes, use a loopback fixture and verify cancellation while a second tab runs. Check both themes and keyboard navigation.
 
 ## Commits
 
-Use atomic Conventional Commits such as `feat: add request tab shortcuts` or `fix: keep sidebar resize bounds on reload`. Review staged changes with `git diff --cached`, run the checks relevant to each change, and include lockfile updates when dependency resolution changes. Leave credentials, local tools, and generated build output out of the index. Use the Git hooks for every commit. [Conventional Commits specification](https://www.conventionalcommits.org/en/v1.0.0/) · [Engineering conventions](AGENTS.md)
+Use atomic Conventional Commits such as `feat: add request tab shortcuts` or `fix: keep sidebar resize bounds on reload`. Review staged changes with `git diff --cached`, run the checks relevant to each change, and include lockfile updates when dependency resolution changes. Leave credentials, SQLite files, local tools, and generated build output out of the index. Use the Git hooks for every commit. [Conventional Commits specification](https://www.conventionalcommits.org/en/v1.0.0/) · [Engineering conventions](AGENTS.md)
