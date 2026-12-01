@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 68" role="img" aria-labelledby="req-wordmark-title">
+  <title id="req-wordmark-title">Req</title>
+  <style>
+    .word { fill: #17191e }
+    @media (prefers-color-scheme: dark) { .word { fill: #f4f4f6 } }
+  </style>
+  <g transform="translate(2 2)">
+    <rect x="2" y="2" width="60" height="60" rx="14" fill="#17191e" stroke="#525762" stroke-width="2" />
+    <path d="M19 48V16h15a10 10 0 0 1 0 20h-8l13 12" fill="none" stroke="#f4f4f6" stroke-linecap="square" stroke-linejoin="round" stroke-width="5.5" />
+    <path d="M46 39h5m-2.5-2.5 2.5 2.5-2.5 2.5" fill="none" stroke="#b1b8c5" stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" />
+  </g>
+  <path class="word" fill-rule="evenodd" d="M82 15h18c10 0 15 5 15 13 0 6-3 10-8 12l10 14h-10L96 39h-6v15h-8zm8 7v11h10c5 0 7-2 7-6 0-3-2-5-7-5zm29 18c0-9 6-15 15-15s14 6 14 15v2h-22c1 4 4 6 9 6 4 0 7-1 10-3l1 6c-3 2-7 4-12 4-9 0-15-6-15-15zm8-4h13c-1-3-3-5-6-5s-6 2-7 5zm25 4c0-9 5-15 13-15 4 0 7 2 9 4v-3h8v37h-8V51c-2 3-5 4-9 4-8 0-13-6-13-15zm8 0c0 5 3 8 7 8s7-3 7-8-3-8-7-8-7 3-7 8z" />
+</svg>

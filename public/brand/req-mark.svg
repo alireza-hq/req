@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="req-mark-title">
+  <title id="req-mark-title">Req</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#17191e" stroke="#525762" stroke-width="2" />
+  <path d="M19 48V16h15a10 10 0 0 1 0 20h-8l13 12" fill="none" stroke="#f4f4f6" stroke-linecap="square" stroke-linejoin="round" stroke-width="5.5" />
+  <path d="M46 39h5m-2.5-2.5 2.5 2.5-2.5 2.5" fill="none" stroke="#b1b8c5" stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" />
+</svg>
