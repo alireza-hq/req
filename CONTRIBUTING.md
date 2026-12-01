@@ -26,6 +26,8 @@ For desktop storage testing, pass `--config` with a local Tauri config override 
 
 Use the injectable credential provider in Rust tests. For an OS credential smoke test, create a temporary secret in the isolated database, restart with the same database, send against a loopback fixture, and delete the test owner. Verify that only the namespaced test credential was removed. Use `.\.local\native.cmd pnpm tauri dev` on Windows when the checkout has the workspace-local toolchain.
 
+For portability smoke tests, keep synthetic source files and generated exports under `.local/`. Verify the native open and save dialogs with the isolated desktop app, send imported requests to a loopback fixture, and restore an exported backup after restarting with the isolated database. Use `pnpm tauri build --no-bundle --config <test-config>` to test the standalone build with the same isolation. Keep private backups and export fixtures out of Git.
+
 ## Commits
 
 Use atomic Conventional Commits such as `feat: add request tab shortcuts` or `fix: keep sidebar resize bounds on reload`. Review staged changes with `git diff --cached`, run the checks relevant to each change, and include lockfile updates when dependency resolution changes. Leave credentials, SQLite files, local tools, and generated build output out of the index. Use the Git hooks for every commit. [Conventional Commits specification](https://www.conventionalcommits.org/en/v1.0.0/) · [Engineering conventions](AGENTS.md)

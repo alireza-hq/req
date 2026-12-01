@@ -93,6 +93,14 @@ API keys support header and query placement, and both key fields accept variable
 
 Use Ctrl on Windows and Linux or Command on macOS with **T** for a new tab, **S** to save, and **K** to focus the collection filter. Close the active request with **Ctrl+W** on Windows and Linux or **Command+Shift+W** on macOS.
 
+## Importing, exporting, and backing up
+
+Open **Import** in Collections or the workspace menu. Paste a cURL command to open a new draft, or choose a Postman collection, Postman environment, Req collection, or Req workspace JSON file. The preview shows the destination, item counts, and compatibility warnings. Rename or skip imports with conflicting names.
+
+Use **Copy as cURL** in the request editor, **Export collection…** in a collection's actions, **Export environment** for a selected environment, or **Export portable backup…** in the workspace menu. Review the preview before copying or saving. A workspace restore creates a new workspace and keeps the existing one available.
+
+The portability guide details the supported cURL options, Postman mappings, native JSON format, and secret handling. [Import and export guide](docs/portability.md)
+
 ## Local database and credentials
 
 The database is `req.sqlite3` in Tauri's app-local data directory. SQLite may create adjacent `-wal` and `-shm` files.
@@ -132,6 +140,6 @@ The CSP allows the app's local assets, bundled Monaco workers, and Tauri's local
 
 Redirects accept HTTP and HTTPS destinations. A cross-origin redirect strips the original headers and header credentials. Req blocks cross-origin redirects from a sensitive URL, including URLs with query API keys, and blocks redirects that would replay a body containing a secret variable or stored credential. It redacts protected addresses from response metadata and sends no automatic Referer. A 301 or 302 changes POST to GET, a 303 changes methods other than HEAD to GET, and 307 or 308 preserves the method and body.
 
-Open tabs and unsaved drafts are session-only. cURL and Postman import/export, OAuth flows, Digest, AWS Signature V4, sync, accounts, collaboration, GraphQL tooling, WebSockets and SSE, multipart, file transfer, scripting, test runners, persistent cookies, and client certificates are deferred.
+Open tabs and unsaved drafts are session-only. OAuth flows, Digest, AWS Signature V4, sync, accounts, collaboration, GraphQL tooling, WebSockets and SSE, multipart, file transfer, scripting, test runners, persistent cookies, and client certificates are deferred.
 
 The contribution guide lists development checks and the commit workflow. Req is available under the MIT License. [Contribution guide](CONTRIBUTING.md) · [License](LICENSE)
