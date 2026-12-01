@@ -7,8 +7,10 @@ import { modifierLabel } from '../../lib/platform'
 import { useWorkspace } from '../../stores/workspace'
 import { methodLabel } from '../requests/request'
 import { useRequestTabs } from '../requests/tabs-store'
+import { useLocalWorkspace } from '../storage/store'
 import { filterCollections } from './collection'
 import type { CollectionNode } from './collection'
+import { PersistentCollections } from './PersistentCollections'
 
 function TreeItem({ node, reveal }: { node: CollectionNode; reveal: boolean }) {
   const expanded = useWorkspace((state) => Boolean(state.expanded[node.id]))
@@ -74,6 +76,15 @@ function TreeItem({ node, reveal }: { node: CollectionNode; reveal: boolean }) {
 }
 
 export function CollectionsPanel() {
+  const tree = useLocalWorkspace((state) => state.data?.tree)
+  return tree ? (
+    <PersistentCollections key={tree.workspaceId} tree={tree} />
+  ) : (
+    <SessionCollections />
+  )
+}
+
+function SessionCollections() {
   const collections = useWorkspace((state) => state.collections)
   const filter = useWorkspace((state) => state.filter)
   const setFilter = useWorkspace((state) => state.setFilter)
