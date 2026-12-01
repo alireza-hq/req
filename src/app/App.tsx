@@ -27,6 +27,7 @@ import { shortcutFor } from '../lib/shortcuts'
 import { REQUEST_PERCENT, SIDEBAR_WIDTH, useLayout } from '../stores/layout'
 import { usePreferences } from '../stores/preferences'
 import { useWorkspace } from '../stores/workspace'
+import { ExitGuard } from './ExitGuard'
 
 function focusNextFrame(id: string) {
   requestAnimationFrame(() => document.getElementById(id)?.focus())
@@ -319,6 +320,7 @@ function WorkspaceApp() {
         </main>
       </div>
       <StatusBar httpAvailable={httpAvailable} message={message} />
+      <ExitGuard />
       <TransferDialogs />
       {error && !saveTarget && (
         <div className="storage-notice" role="alert">

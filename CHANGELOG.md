@@ -6,5 +6,5 @@
 - Organize work in local SQLite workspaces with nested collections, saved requests, and sanitized history.
 - Use environment, collection, and workspace variables with Basic, Bearer, API key, or inherited authentication. Opt in to OS-backed storage for individual secrets.
 - Import cURL and Postman files, export requests and collections, and restore portable Req backups into new workspaces.
-- Switch themes, resize panels, and use the keyboard shortcuts reference in Settings.
+- Switch themes, resize panels, and use the keyboard shortcuts reference in Settings. Req confirms window closure when drafts are unsaved or requests are running.
 - Build native packages with the original Req icon and downloadable SHA-256 checksums.
