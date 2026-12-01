@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestInput {
     pub method: String,
@@ -12,13 +12,13 @@ pub struct RequestInput {
     pub settings: ExecutionSettings,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Field {
     pub name: String,
     pub value: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RequestBody {
     None,
@@ -26,7 +26,7 @@ pub enum RequestBody {
     Text { content: String },
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Authentication {
     None,
@@ -58,7 +58,7 @@ pub struct RequestPrivacy {
     pub body: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExecutionSettings {
     pub timeout_ms: u64,

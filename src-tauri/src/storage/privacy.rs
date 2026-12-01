@@ -10,7 +10,7 @@ use super::{
 const MAX_BODY: usize = 4 * 1024 * 1024;
 const MAX_URL: usize = 16 * 1024;
 
-pub(super) fn sensitive_name(value: &str) -> bool {
+pub(crate) fn sensitive_name(value: &str) -> bool {
     let normalized = value.trim().to_ascii_lowercase().replace('_', "-");
     [
         "authorization",
