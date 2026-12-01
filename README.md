@@ -44,6 +44,12 @@ pnpm tauri dev
 
 Use `pnpm dev` to open a session-only frontend preview at `http://127.0.0.1:1420`. HTTP execution and SQLite storage require the Tauri desktop app. Run `pnpm tauri build` to produce the desktop executable and platform installers, or use `pnpm tauri build --no-bundle` to compile just the executable.
 
+On Windows, if this checkout already contains the workspace-local toolchain, launch it from the repository root in PowerShell.
+
+```powershell
+.\.local\native.cmd pnpm tauri dev
+```
+
 ## Organizing requests
 
 - Use the workspace selector and its adjacent menu to create, rename, switch, or delete workspaces. Req restores the last selected workspace. Switching closes its request tabs. Req asks for confirmation if any drafts have unsaved changes or any requests are running.
@@ -58,9 +64,25 @@ Use **Send** or **Ctrl+Enter** on Windows and Linux, or **Command+Enter** on mac
 
 Req supports HTTP and HTTPS, including localhost and private networks. Use the **Custom** method option to send another valid method token. Enabled parameters are appended to the URL in row order, with duplicate names preserved. Disabled rows are omitted. Existing query parameters remain in the URL.
 
-Choose **No body**, **JSON**, or **Plain text** in Body. JSON and text are sent as entered, including empty content. Their default content types are `application/json` and `text/plain; charset=utf-8`. An enabled Content-Type header takes precedence. Req rejects Transfer-Encoding, duplicate or mismatched Content-Length, and a request that combines an enabled Authorization header with configured Basic or Bearer auth. Enter credentials through **Auth** or an explicit header.
+Choose **No body**, **JSON**, or **Plain text** in Body. Req sends JSON and text with variable substitutions applied. It preserves empty bodies and warns when GET or HEAD has a body. Their default content types are `application/json` and `text/plain; charset=utf-8`. An enabled Content-Type header takes precedence. Req rejects Transfer-Encoding and duplicate or mismatched Content-Length.
 
 Req defaults to a 30-second timeout, enabled redirects, and a limit of 10 hops. The timeout covers the full redirect chain and body read. Change the application defaults in **Settings** or override them under **Options** on an individual request. Timeout accepts 0.001 to 600 seconds. The redirect limit accepts 0 to 30 hops.
+
+## Environments and variables
+
+Open **Environments** to create, rename, duplicate, or delete an environment and edit its variables. The **Variable scope** selector also opens workspace globals and collection variables. The title bar selects the active environment for the current workspace or **No environment**. Use **Enabled** to control which definitions participate.
+
+Write variables as `{{base_url}}/api/{{api_version}}/users`. The active environment takes precedence over the request's collection, followed by workspace globals. Names are case-sensitive, use up to 80 letters, digits, underscores, dots, or hyphens, and must be unique within a scope. A disabled definition is skipped, so a lower-precedence definition can supply its value.
+
+Rust resolves variables in URLs, header and parameter names and values, body contents, and auth fields before sending. Nested references may be up to 16 levels deep. Expansion is limited to 8 MiB of request fields and 4,096 references. Missing, invalid, and circular references stop the send. JSON substitution inserts the value as text, so include any required JSON quotes or escaping in the template. Saved requests keep their template expressions. Body templates use the existing body-content opt-in.
+
+Type `{{` to see variable names and their effective scope. Monaco highlights references in request bodies and marks unresolved names. The resolved URL preview hides the entire URL if it includes a secret. The preview leaves authentication credentials out of the address.
+
+## Authentication
+
+Req supports **No authentication**, **Inherit authentication**, **Basic**, **Bearer**, and **API key**. Use **Configure authentication…** in a collection or folder's actions to set its profile. Inherited requests use the nearest explicitly configured folder, then the collection. **No authentication** overrides parents. Moving a saved request recalculates its inheritance.
+
+API keys support header and query placement, and both key fields accept variables. Req rejects a selected API key when an enabled header uses the same name, case-insensitively, or a query parameter or URL query key uses the same name, case-sensitively. Basic and Bearer reject a conflicting Authorization header. Enter a standalone variable reference for a credential value to keep the value out of the saved request.
 
 ## Inspecting responses
 
@@ -81,11 +103,17 @@ The database is `req.sqlite3` in Tauri's app-local data directory. SQLite may cr
 | macOS    | `~/Library/Application Support/app.req.desktop/req.sqlite3`                                  |
 | Linux    | `$XDG_DATA_HOME/app.req.desktop/req.sqlite3` or `~/.local/share/app.req.desktop/req.sqlite3` |
 
-Req creates a default workspace on first launch, runs forward-only migrations, and imports legacy appearance, layout, and execution preferences once. It restores those settings from SQLite on subsequent launches. If initialization fails, use **Retry** after checking disk access or free space. Req reports an unsupported schema version and leaves the database in place.
+Req creates a default workspace on first launch, runs forward-only migrations, and imports legacy appearance, layout, and execution preferences once. Migration 003 adds environments, active environment selections, scoped variables, inherited auth profiles, vault references, and a cleanup queue. It preserves existing workspaces and requests. If initialization fails, use **Retry** after checking disk access or free space. Req reports an unsupported schema version and leaves the database in place.
 
-The database is unencrypted. Auth configuration records the selected mode and requires credentials again after an app restart. SQLite excludes values from Authorization, Cookie, recognized API-key and credential fields, and rows marked **Session only**. Req removes URL userinfo, fragments, and recognized credential query keys when saving. Use **Keep URL in session only** for sensitive paths, hosts, or unfamiliar query keys. Use **Session only** for sensitive values in the Params and Headers tables. Req saves body contents only when you opt in, up to 4 MiB per body.
+The database is unencrypted. Mark a variable **Secret** before entering its value. Secret values are session-only until you explicitly opt into the OS credential manager. Req uses Windows Credential Manager with local persistence, macOS Keychain, or Linux Secret Service in your desktop session. If the service is locked or unavailable, unlock it or use a session value. Restart Req if the service became available after startup. Platform stores impose their own length and access limits.
 
-History keeps the request origin, method, execution time, outcome, and available HTTP status, duration, decoded size, or error category. The origin is blank for session-only or invalid URLs. Paths, query strings, headers, bodies, credentials, response cookies, and raw response contents are omitted. Reopening an entry creates an origin-only draft.
+SQLite contains opaque credential references. Duplicating an environment or request copies its definitions and templates. Enter replacement values for duplicated literal secrets. Deletions and replacements retire vault entries through a durable cleanup queue. If cleanup is pending, retry it from **Environments** after unlocking the credential service.
+
+For literal request credentials, save the request and its auth settings first, then use the key icon in **Auth**, next to a private parameter or header, or under **Options** for a private URL or body. When the request field is empty, Req uses the associated credential. SQLite excludes literal values from Authorization, Cookie, recognized API-key and credential fields, and private rows. It retains standalone variable references and standard `Bearer {{token}}` or `Basic {{value}}` header templates. Basic usernames and API key names are configuration metadata. Use secret variables for sensitive names.
+
+Req removes literal recognized credential query values and URL fragments when saving. Use **Keep URL in session only** for sensitive paths, hosts, or unfamiliar query keys. Req saves body contents only when you opt in, up to 4 MiB per body.
+
+History keeps a sanitized origin, method, execution time, outcome, and available HTTP metadata. It omits the origin for templated, session-only, or invalid URLs and excludes all paths and query strings. Raw responses remain in memory. Server responses may echo credentials in bodies, headers, or cookies, so review them before copying.
 
 ## Architecture
 
@@ -102,8 +130,8 @@ The main WebView can invoke the specific HTTP and storage commands through Tauri
 
 The CSP allows the app's local assets, bundled Monaco workers, and Tauri's local IPC transport. API traffic goes through Rust. TLS certificates and hostnames are verified against platform trust. Connections are direct. Proxy configuration is deferred.
 
-Redirects accept HTTP and HTTPS destinations. When the scheme, host, or effective port changes, Req removes user headers and authentication to avoid forwarding credentials, including custom API-key headers. It sends no automatic Referer. A 301 or 302 changes POST to GET, a 303 changes methods other than HEAD to GET, and 307 or 308 preserves the method and body.
+Redirects accept HTTP and HTTPS destinations. A cross-origin redirect strips the original headers and header credentials. Req blocks cross-origin redirects from a sensitive URL, including URLs with query API keys, and blocks redirects that would replay a body containing a secret variable or stored credential. It redacts protected addresses from response metadata and sends no automatic Referer. A 301 or 302 changes POST to GET, a 303 changes methods other than HEAD to GET, and 307 or 308 preserves the method and body.
 
-Open tabs and unsaved drafts are session-only. Environment substitution, OS-backed credential storage, sync, accounts, collaboration, import and export, GraphQL tooling, WebSockets and SSE, multipart, file transfer, scripting, test runners, persistent cookies, and client certificates are deferred.
+Open tabs and unsaved drafts are session-only. cURL and Postman import/export, OAuth flows, Digest, AWS Signature V4, sync, accounts, collaboration, GraphQL tooling, WebSockets and SSE, multipart, file transfer, scripting, test runners, persistent cookies, and client certificates are deferred.
 
 The contribution guide lists development checks and the commit workflow. Req is available under the MIT License. [Contribution guide](CONTRIBUTING.md) · [License](LICENSE)
