@@ -7,6 +7,7 @@ import './styles/shell.css'
 import './styles/sidebar.css'
 import './styles/requests.css'
 import './styles/responses.css'
+import './styles/storage.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Req requires an application root')

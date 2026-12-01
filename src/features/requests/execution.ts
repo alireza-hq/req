@@ -1,4 +1,5 @@
 import type { HttpHeader, HttpResponse } from '../responses/http-response'
+import type { ExecutionScope } from '../storage/api'
 import type { ExecutionSettings } from './execution-settings'
 import { methodLabel } from './request'
 import type { ApiRequest, Authentication } from './request'
@@ -78,7 +79,9 @@ export type RequestSnapshot = {
 
 export function snapshotRequest(request: ApiRequest, defaults: ExecutionSettings): RequestSnapshot {
   const fields = (rows: ApiRequest['params']) =>
-    rows.filter(({ enabled }) => enabled).map(({ name, value }) => ({ name, value }))
+    rows
+      .filter(({ enabled, needsValue }) => enabled && !needsValue)
+      .map(({ name, value }) => ({ name, value }))
   return {
     method: methodLabel(request.method),
     url: request.url,
@@ -98,6 +101,7 @@ export type ExecutionTransport = {
     id: string,
     snapshot: RequestSnapshot,
     receive: (result: ExecutionResult) => void,
+    scope?: ExecutionScope,
   ) => Promise<void>
   cancel: (id: string) => Promise<boolean>
 }

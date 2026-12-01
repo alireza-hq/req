@@ -5,6 +5,7 @@ import { Select } from '../../components/ui/Select'
 import { Tabs } from '../../components/ui/Tabs'
 import { modifierLabel } from '../../lib/platform'
 import { usePreferences } from '../../stores/preferences'
+import { StorageControls } from '../storage/SaveRequestDialog'
 import { AuthEditor } from './AuthEditor'
 import { BodyEditor } from './BodyEditor'
 import type { EditorSection } from './editor-store'
@@ -22,11 +23,15 @@ export function RequestEditor({
   onSave,
   onSend,
   canSend,
+  durable = false,
+  saving = false,
 }: {
   tab: RequestTab
   onSave: () => void
   onSend: () => void
   canSend: boolean
+  durable?: boolean
+  saving?: boolean
 }) {
   const draft = useStore(tab.editor, (state) => state.draft)
   const section = useStore(tab.editor, (state) => state.section)
@@ -110,7 +115,12 @@ export function RequestEditor({
               </Button>
             </span>
           )}
-          <Button className="request-save" onClick={onSave} title="Save in this session">
+          <Button
+            className="request-save"
+            onClick={onSave}
+            disabled={saving}
+            title={durable ? 'Save locally' : 'Save in this session'}
+          >
             <Save aria-hidden="true" size={14} /> Save
           </Button>
         </div>
@@ -149,6 +159,7 @@ export function RequestEditor({
         {section === 'params' && (
           <KeyValueEditor
             kind="param"
+            durable={durable}
             onChange={(params) => update({ params })}
             rows={draft.params}
           />
@@ -156,6 +167,7 @@ export function RequestEditor({
         {section === 'headers' && (
           <KeyValueEditor
             kind="header"
+            durable={durable}
             onChange={(headers) => update({ headers })}
             rows={draft.headers}
           />
@@ -164,7 +176,7 @@ export function RequestEditor({
           <BodyEditor body={draft.body} onChange={(body) => update({ body })} />
         )}
         {section === 'auth' && (
-          <AuthEditor onChange={(auth) => update({ auth })} value={draft.auth} />
+          <AuthEditor onChange={(auth) => update({ auth })} value={draft.auth} durable={durable} />
         )}
         {section === 'options' && (
           <div className="request-options">
@@ -183,6 +195,13 @@ export function RequestEditor({
               <ExecutionFields
                 onChange={(execution) => update({ execution })}
                 settings={draft.execution}
+              />
+            )}
+            {durable && (
+              <StorageControls
+                keepBody={draft.keepBody ?? false}
+                urlSessionOnly={draft.urlSessionOnly ?? false}
+                onChange={update}
               />
             )}
           </div>

@@ -15,6 +15,9 @@ import { RequestEditor } from '../features/requests/RequestEditor'
 import { RequestTabs } from '../features/requests/RequestTabs'
 import { requestTabs, useRequestTabs } from '../features/requests/tabs-store'
 import { ResponsePanel } from '../features/responses/ResponsePanel'
+import { persistentStorageAvailable } from '../features/storage/api'
+import { SaveRequestDialog } from '../features/storage/SaveRequestDialog'
+import { observeLocalPreferences, useLocalWorkspace } from '../features/storage/store'
 import { isApplePlatform, shortcutUsesShift } from '../lib/platform'
 import { REQUEST_PERCENT, SIDEBAR_WIDTH, useLayout } from '../stores/layout'
 import { usePreferences } from '../stores/preferences'
@@ -25,11 +28,46 @@ function focusNextFrame(id: string) {
 }
 
 export function App() {
+  const native = persistentStorageAvailable()
+  const phase = useLocalWorkspace((state) => state.phase)
+  const error = useLocalWorkspace((state) => state.error)
+  const initialize = useLocalWorkspace((state) => state.initialize)
+  useEffect(() => {
+    if (native) void initialize()
+  }, [native, initialize])
+  useEffect(() => {
+    if (native && phase === 'ready') return observeLocalPreferences()
+    return undefined
+  }, [native, phase])
+
+  if (native && phase !== 'ready')
+    return (
+      <div className="app-shell">
+        <TitleBar />
+        <div className="storage-startup">
+          {phase === 'failed' ? (
+            <>
+              <h2>Could not open local storage</h2>
+              <p role="alert">{error}</p>
+              <Button onClick={() => void initialize()}>Retry</Button>
+            </>
+          ) : (
+            <p role="status">Opening local workspace…</p>
+          )}
+        </div>
+      </div>
+    )
+  return <WorkspaceApp />
+}
+
+function WorkspaceApp() {
   const theme = usePreferences((state) => state.theme)
   const { sidebarWidth, requestPercent, setSidebarWidth, setRequestPercent } = useLayout()
   const active = useRequestTabs((state) => state.tabs.find(({ id }) => id === state.activeId))
   const [pending, setPending] = useState<{ id: string; name: string } | null>(null)
   const [message, setMessage] = useState('')
+  const [saveTarget, setSaveTarget] = useState<typeof active>(undefined)
+  const { data, busy, switching, error } = useLocalWorkspace()
   const httpAvailable = nativeHttpAvailable()
 
   useLayoutEffect(() => {
@@ -50,7 +88,7 @@ export function App() {
   function confirmClose(id: string) {
     const tab = requestTabs.getState().tabs.find((tab) => tab.id === id)
     if (!tab) return
-    if (hasUnsavedChanges(tab.editor.getState())) {
+    if (tab.detached || hasUnsavedChanges(tab.editor.getState())) {
       setPending({ id, name: tab.name })
     } else {
       close(id)
@@ -58,6 +96,19 @@ export function App() {
   }
 
   function save() {
+    if (data) {
+      if (!active || busy) return
+      useLocalWorkspace.setState({ error: '' })
+      if (data.tree.requests.some(({ id }) => id === active.id)) {
+        void useLocalWorkspace
+          .getState()
+          .save(active.editor.getState().draft, null)
+          .then((ok) => {
+            if (ok) setMessage('Saved locally')
+          })
+      } else setSaveTarget(active)
+      return
+    }
     const saved = requestTabs.getState().saveActive()
     if (!saved) return
     if (saved.firstSave) useWorkspace.getState().addSavedRequest(saved.request)
@@ -67,7 +118,16 @@ export function App() {
   function send() {
     if (!active || !httpAvailable) return
     const { draft } = active.editor.getState()
-    active.execution.getState().send(snapshotRequest(draft, usePreferences.getState().execution))
+    const scope = data
+      ? {
+          workspaceId: data.activeId,
+          requestId: data.tree.requests.some(({ id }) => id === draft.id) ? draft.id : null,
+          hideUrl: draft.urlSessionOnly,
+        }
+      : undefined
+    active.execution
+      .getState()
+      .send(snapshotRequest(draft, usePreferences.getState().execution), scope)
   }
 
   useEffect(() => {
@@ -86,7 +146,9 @@ export function App() {
       event.altKey ||
       event.shiftKey !== shortcutUsesShift(key) ||
       event.isComposing ||
-      pending
+      pending ||
+      switching ||
+      document.querySelector('dialog[open]')
     )
       return
     if (key !== 't' && key !== 'w' && key !== 's' && key !== 'k' && key !== 'enter') return
@@ -124,6 +186,7 @@ export function App() {
       <TitleBar />
       <div
         className="workspace-grid"
+        inert={switching}
         style={{ gridTemplateColumns: `46px ${sidebarWidth}px 5px minmax(0, 1fr)` }}
       >
         <ActivityBar />
@@ -151,6 +214,8 @@ export function App() {
             >
               <RequestEditor
                 canSend={httpAvailable}
+                durable={Boolean(data)}
+                saving={busy}
                 key={active.id}
                 onSave={save}
                 onSend={send}
@@ -180,6 +245,22 @@ export function App() {
         </main>
       </div>
       <StatusBar httpAvailable={httpAvailable} message={message} />
+      {error && !saveTarget && (
+        <div className="storage-notice" role="alert">
+          {error}
+          <Button onClick={() => useLocalWorkspace.setState({ error: '' })}>Dismiss</Button>
+        </div>
+      )}
+      {saveTarget && (
+        <SaveRequestDialog
+          tab={saveTarget}
+          onClose={() => setSaveTarget(undefined)}
+          onSaved={() => {
+            setSaveTarget(undefined)
+            setMessage('Saved locally')
+          }}
+        />
+      )}
       {pending && (
         <DiscardDialog
           name={pending.name}

@@ -7,9 +7,10 @@ type KeyValueEditorProps = {
   kind: 'param' | 'header'
   rows: Parameter[] | Header[]
   onChange: (rows: Parameter[]) => void
+  durable?: boolean
 }
 
-export function KeyValueEditor({ kind, rows, onChange }: KeyValueEditorProps) {
+export function KeyValueEditor({ kind, rows, onChange, durable }: KeyValueEditorProps) {
   const newRow = useRef<string>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const item = kind === 'param' ? 'parameter' : 'header'
@@ -40,6 +41,7 @@ export function KeyValueEditor({ kind, rows, onChange }: KeyValueEditorProps) {
           <col className="row-check-column" />
           <col />
           <col />
+          {durable && <col className="row-privacy-column" />}
           <col className="row-remove-column" />
         </colgroup>
         <thead>
@@ -49,6 +51,7 @@ export function KeyValueEditor({ kind, rows, onChange }: KeyValueEditorProps) {
             </th>
             <th scope="col">{name}</th>
             <th scope="col">Value</th>
+            {durable && <th scope="col">Session only</th>}
             <th scope="col">
               <span className="sr-only">Actions</span>
             </th>
@@ -86,12 +89,25 @@ export function KeyValueEditor({ kind, rows, onChange }: KeyValueEditorProps) {
                 <input
                   aria-label={`Value ${index + 1}`}
                   autoComplete="off"
-                  onChange={(event) => change(row.id, { value: event.target.value })}
-                  placeholder="Value"
+                  onChange={(event) =>
+                    change(row.id, { value: event.target.value, needsValue: false })
+                  }
+                  placeholder={row.needsValue ? 'Re-enter session value' : 'Value'}
                   spellCheck={false}
                   value={row.value}
                 />
               </td>
+              {durable && (
+                <td className="storage-row-privacy">
+                  <input
+                    aria-label={`Keep ${item} ${index + 1} in session only`}
+                    checked={row.sessionOnly ?? false}
+                    className="row-checkbox"
+                    onChange={(event) => change(row.id, { sessionOnly: event.target.checked })}
+                    type="checkbox"
+                  />
+                </td>
+              )}
               <td>
                 <IconButton label={`Remove ${item} ${index + 1}`} onClick={() => remove(row.id)}>
                   <Trash2 aria-hidden="true" size={13} />

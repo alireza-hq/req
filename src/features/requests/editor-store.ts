@@ -3,7 +3,7 @@ import { methodLabel } from './request'
 import type { ApiRequest, Authentication, Parameter } from './request'
 
 export type EditorSection = 'params' | 'headers' | 'body' | 'auth' | 'options'
-type RequestChanges = Partial<Omit<ApiRequest, 'id' | 'name'>>
+type RequestChanges = Partial<Omit<ApiRequest, 'id'>>
 
 type Editor = {
   draft: ApiRequest
@@ -11,7 +11,8 @@ type Editor = {
   section: EditorSection
   update: (changes: RequestChanges) => void
   selectSection: (section: EditorSection) => void
-  markSaved: () => void
+  markSaved: (snapshot?: ApiRequest) => void
+  rename: (name: string) => void
 }
 
 function sameRows(left: Parameter[], right: Parameter[]) {
@@ -25,7 +26,9 @@ function sameRows(left: Parameter[], right: Parameter[]) {
           row.id === other.id &&
           row.name === other.name &&
           row.value === other.value &&
-          row.enabled === other.enabled
+          row.enabled === other.enabled &&
+          Boolean(row.sessionOnly) === Boolean(other.sessionOnly) &&
+          Boolean(row.needsValue) === Boolean(other.needsValue)
         )
       }))
   )
@@ -49,7 +52,11 @@ function sameAuth(left: Authentication, right: Authentication) {
 export function hasUnsavedChanges({ baseline, draft }: Editor) {
   return (
     draft !== baseline &&
-    (methodLabel(draft.method) !== methodLabel(baseline.method) ||
+    (draft.name !== baseline.name ||
+      draft.description !== baseline.description ||
+      Boolean(draft.keepBody) !== Boolean(baseline.keepBody) ||
+      Boolean(draft.urlSessionOnly) !== Boolean(baseline.urlSessionOnly) ||
+      methodLabel(draft.method) !== methodLabel(baseline.method) ||
       draft.url !== baseline.url ||
       draft.body.format !== baseline.body.format ||
       draft.body.content !== baseline.body.content ||
@@ -69,7 +76,12 @@ export function createEditorStore(request: ApiRequest) {
     section: 'params',
     update: (changes) => set(({ draft }) => ({ draft: { ...draft, ...changes } })),
     selectSection: (section) => set({ section }),
-    markSaved: () => set(({ draft }) => ({ baseline: draft })),
+    markSaved: (snapshot) => set(({ draft }) => ({ baseline: snapshot ?? draft })),
+    rename: (name) =>
+      set(({ draft, baseline }) => ({
+        draft: { ...draft, name },
+        baseline: { ...baseline, name },
+      })),
   }))
 }
 

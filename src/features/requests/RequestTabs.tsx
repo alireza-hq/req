@@ -21,7 +21,8 @@ function Tab({
 }) {
   const button = useRef<HTMLButtonElement>(null)
   const method = useStore(tab.editor, (state) => methodLabel(state.draft.method) || 'CUSTOM')
-  const dirty = useStore(tab.editor, hasUnsavedChanges)
+  const edited = useStore(tab.editor, hasUnsavedChanges)
+  const dirty = edited || tab.detached
 
   useEffect(() => {
     if (active) button.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })

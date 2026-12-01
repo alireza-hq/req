@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { legacyPreferences } from './legacy-preferences'
 
 export const SIDEBAR_WIDTH = { min: 180, max: 390, default: 252 }
 export const REQUEST_PERCENT = { min: 30, max: 70, default: 51 }
@@ -26,6 +27,7 @@ export const useLayout = create<Layout>()(
     }),
     {
       name: 'req.layout',
+      storage: legacyPreferences<Pick<Layout, 'sidebarWidth' | 'requestPercent'>>(),
       partialize: ({ sidebarWidth, requestPercent }) => ({ sidebarWidth, requestPercent }),
       merge: (stored, current) => {
         if (typeof stored !== 'object' || stored === null) return current

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_EXECUTION, readExecutionSettings } from '../features/requests/execution-settings'
 import type { ExecutionSettings } from '../features/requests/execution-settings'
+import { legacyPreferences } from './legacy-preferences'
 
 export type Theme = 'dark' | 'light'
 
@@ -22,6 +23,7 @@ export const usePreferences = create<Preferences>()(
     }),
     {
       name: 'req.preferences',
+      storage: legacyPreferences<Pick<Preferences, 'theme' | 'execution'>>(),
       partialize: ({ theme, execution }) => ({ theme, execution }),
       merge: (stored, current) => ({
         ...current,

@@ -1,6 +1,7 @@
 import { createStore } from 'zustand'
 import { normalizeError } from './execution'
 import type { ExecutionResult, ExecutionTransport, RequestSnapshot } from './execution'
+import type { ExecutionScope } from '../storage/api'
 
 export type ExecutionState =
   | { kind: 'idle' }
@@ -9,7 +10,7 @@ export type ExecutionState =
 
 type Execution = {
   state: ExecutionState
-  send: (snapshot: RequestSnapshot) => void
+  send: (snapshot: RequestSnapshot, scope?: ExecutionScope) => void
   cancel: () => void
   dispose: () => void
 }
@@ -31,11 +32,14 @@ export function createExecutionStore(transport: ExecutionTransport) {
 
     return {
       state: { kind: 'idle' },
-      send: (snapshot) => {
+      send: (snapshot, scope) => {
         if (get().state.kind === 'sending') return
         const id = crypto.randomUUID()
         set({ state: { kind: 'sending', id, cancelling: false, cancelFailed: false } })
-        registration = transport.start(id, snapshot, (result) => settle(id, result))
+        const receive = (result: ExecutionResult) => settle(id, result)
+        registration = scope
+          ? transport.start(id, snapshot, receive, scope)
+          : transport.start(id, snapshot, receive)
         void registration.catch((error: unknown) => {
           settle(id, { kind: 'failed', error: normalizeError(error) })
         })

@@ -6,20 +6,25 @@ import { createExecutionStore } from './execution-store'
 import { nativeExecution } from './native-execution'
 import { createRequest } from './request'
 import type { ApiRequest } from './request'
+import type { RequestSummary } from '../storage/api'
 
 export type RequestTab = {
   id: string
   name: string
   editor: EditorStore
   execution: ReturnType<typeof createExecutionStore>
+  detached?: boolean
 }
 
 type RequestTabs = {
   tabs: RequestTab[]
   activeId: string | null
   savedRequests: Record<string, ApiRequest>
-  newTab: () => void
+  newTab: (draft?: ApiRequest) => void
   open: (id: string) => void
+  openRecord: (request: ApiRequest) => void
+  resetWorkspace: () => void
+  reconcileSaved: (summaries: RequestSummary[], snapshot?: ApiRequest) => void
   select: (id: string) => void
   close: (id: string) => void
   saveActive: () => { request: ApiRequest; firstSave: boolean } | undefined
@@ -39,8 +44,8 @@ export function createRequestTabsStore(initialRequests: ApiRequest[], initialTab
     tabs: initialTab ? [createTab(initialTab)] : [],
     activeId: initialTab?.id ?? null,
     savedRequests: Object.fromEntries(initialRequests.map((request) => [request.id, request])),
-    newTab: () => {
-      const tab = createTab(createRequest())
+    newTab: (draft = createRequest()) => {
+      const tab = createTab(draft)
       set(({ tabs }) => ({ tabs: [...tabs, tab], activeId: tab.id }))
     },
     open: (id) => {
@@ -51,6 +56,43 @@ export function createRequestTabsStore(initialRequests: ApiRequest[], initialTab
       }
       const request = Object.hasOwn(savedRequests, id) ? savedRequests[id] : undefined
       if (request) set({ tabs: [...tabs, createTab(request)], activeId: id })
+    },
+    openRecord: (request) => {
+      const state = get()
+      set({ savedRequests: { ...state.savedRequests, [request.id]: request } })
+      state.open(request.id)
+    },
+    resetWorkspace: () => {
+      for (const tab of get().tabs) tab.execution.getState().dispose()
+      set({ tabs: [], activeId: null, savedRequests: {} })
+    },
+    reconcileSaved: (summaries, snapshot) => {
+      const names = new Map(summaries.map(({ id, name }) => [id, name]))
+      set(({ tabs, savedRequests }) => {
+        const saved = Object.fromEntries(
+          Object.entries(savedRequests).flatMap(([id, record]) => {
+            const name = names.get(id)
+            return name === undefined
+              ? []
+              : [[id, name === record.name ? record : { ...record, name }]]
+          }),
+        )
+        if (snapshot) saved[snapshot.id] = snapshot
+        return {
+          savedRequests: saved,
+          tabs: tabs.map((tab) => {
+            const name = names.get(tab.id)
+            if (name === undefined)
+              return Object.hasOwn(savedRequests, tab.id) ? { ...tab, detached: true } : tab
+            const editor = tab.editor.getState()
+            if (snapshot?.id === tab.id) {
+              if (editor.draft.name !== name) editor.update({ name })
+              editor.markSaved(snapshot)
+            } else if (name !== tab.name) editor.rename(name)
+            return name !== tab.name || tab.detached ? { ...tab, name, detached: false } : tab
+          }),
+        }
+      })
     },
     select: (id) => {
       if (get().tabs.some((tab) => tab.id === id)) set({ activeId: id })

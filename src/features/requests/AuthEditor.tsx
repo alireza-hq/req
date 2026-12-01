@@ -4,9 +4,11 @@ import type { Authentication } from './request'
 export function AuthEditor({
   value,
   onChange,
+  durable,
 }: {
   value: Authentication
   onChange: (auth: Authentication) => void
+  durable: boolean
 }) {
   function select(kind: string) {
     switch (kind) {
@@ -67,6 +69,11 @@ export function AuthEditor({
             />
           </label>
         </>
+      )}
+      {durable && value.kind !== 'none' && (
+        <p className="storage-hint">
+          Credentials stay in memory. Re-enter them after reopening this request.
+        </p>
       )}
     </div>
   )

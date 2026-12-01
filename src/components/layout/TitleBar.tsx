@@ -1,7 +1,8 @@
-import { Box, ChevronRight, Layers3, Terminal } from 'lucide-react'
+import { ChevronRight, Layers3, Terminal } from 'lucide-react'
 import { environments } from '../../features/environments/environment'
 import { useWorkspace } from '../../stores/workspace'
 import { Select } from '../ui/Select'
+import { WorkspacePicker } from '../../features/storage/WorkspacePicker'
 
 export function TitleBar() {
   const environmentId = useWorkspace((state) => state.environmentId)
@@ -17,10 +18,7 @@ export function TitleBar() {
           Req
         </span>
         <ChevronRight aria-hidden="true" className="title-divider" size={13} />
-        <span className="workspace-name">
-          <Box aria-hidden="true" size={14} />
-          Personal workspace
-        </span>
+        <WorkspacePicker />
       </div>
       <Select
         aria-label="Environment"

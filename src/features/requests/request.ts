@@ -17,6 +17,8 @@ type KeyValueRow = {
   name: string
   value: string
   enabled: boolean
+  sessionOnly?: boolean
+  needsValue?: boolean
 }
 
 export type Parameter = KeyValueRow
@@ -35,6 +37,7 @@ export type Authentication =
 export type ApiRequest = {
   id: string
   name: string
+  description?: string | null
   method: HttpMethod
   url: string
   params: Parameter[]
@@ -42,6 +45,8 @@ export type ApiRequest = {
   body: RequestBody
   auth: Authentication
   execution?: ExecutionSettings | undefined
+  keepBody?: boolean | undefined
+  urlSessionOnly?: boolean | undefined
 }
 
 export function createRequest(id: string = crypto.randomUUID()): ApiRequest {
