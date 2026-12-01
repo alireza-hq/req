@@ -1,3 +1,5 @@
+mod credentials;
+mod environments;
 mod history;
 mod model;
 mod privacy;
@@ -7,6 +9,8 @@ mod tree;
 mod worker;
 mod workspaces;
 
+pub use credentials::{CredentialStore, SecretChange, SecretOwner};
+pub use environments::*;
 pub use model::*;
 pub use privacy::{history_origin, safe_history_method};
 use rusqlite::{Connection, Error as SqlError, ErrorCode, OptionalExtension, TransactionBehavior};
@@ -73,6 +77,7 @@ fn require_workspace(database: &Connection, workspace: &str) -> StoreResult<()> 
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/001_workspace.sql"),
     include_str!("migrations/002_history.sql"),
+    include_str!("migrations/003_environments.sql"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -88,6 +93,9 @@ pub enum StoreError {
     LastWorkspace,
     Conflict,
     Storage,
+    CredentialUnavailable,
+    CredentialMissing,
+    CredentialTooLarge,
 }
 
 impl From<SqlError> for StoreError {
@@ -108,17 +116,30 @@ pub type StoreResult<T> = Result<T, StoreError>;
 
 pub struct Store {
     connection: Connection,
+    credentials: Box<dyn CredentialStore>,
+    session_values: std::collections::HashMap<SecretOwner, String>,
 }
 
 impl Store {
     pub fn open(path: &Path) -> StoreResult<Self> {
+        Self::open_with_credentials(path, Box::new(credentials::NativeCredentials))
+    }
+
+    pub fn open_with_credentials(
+        path: &Path,
+        credentials: Box<dyn CredentialStore>,
+    ) -> StoreResult<Self> {
         let parent = path.parent().ok_or(StoreError::Unavailable)?;
         std::fs::create_dir_all(parent).map_err(|_| StoreError::Unavailable)?;
         let mut connection = Connection::open(path).map_err(|_| StoreError::Unavailable)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;
         migrate(&mut connection)?;
-        let store = Self { connection };
+        let store = Self {
+            connection,
+            credentials,
+            session_values: Default::default(),
+        };
         store
             .connection
             .pragma_update(None, "journal_mode", "WAL")?;

@@ -10,7 +10,11 @@ pub async fn initialize_storage(
     legacy: Option<Preferences>,
 ) -> StoreResult<WorkspaceState> {
     database
-        .execute(move |store| store.initialize(legacy))
+        .execute(move |store| {
+            let state = store.initialize(legacy)?;
+            let _ = store.cleanup_credentials();
+            Ok(state)
+        })
         .await
 }
 
@@ -20,7 +24,11 @@ pub async fn workspace_change(
     change: WorkspaceChange,
 ) -> StoreResult<WorkspaceState> {
     database
-        .execute(move |store| store.change_workspace(change))
+        .execute(move |store| {
+            let state = store.change_workspace(change)?;
+            let _ = store.cleanup_credentials();
+            Ok(state)
+        })
         .await
 }
 
@@ -31,7 +39,11 @@ pub async fn tree_change(
     change: TreeChange,
 ) -> StoreResult<TreeUpdate> {
     database
-        .execute(move |store| store.change_tree(&workspace_id, change))
+        .execute(move |store| {
+            let update = store.change_tree(&workspace_id, change)?;
+            let _ = store.cleanup_credentials();
+            Ok(update)
+        })
         .await
 }
 

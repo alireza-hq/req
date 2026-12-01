@@ -9,4 +9,9 @@ commands.allow = [
   "list_history",
   "remove_history",
   "save_preferences",
+  "environment_state",
+  "change_environment",
+  "change_variable",
+  "reveal_variable",
+  "retry_credential_cleanup",
 ]

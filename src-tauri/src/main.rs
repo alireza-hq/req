@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod commands;
+mod environment_commands;
 mod executions;
 mod storage_commands;
 
@@ -35,7 +36,12 @@ fn main() {
             storage_commands::load_saved_request,
             storage_commands::list_history,
             storage_commands::remove_history,
-            storage_commands::save_preferences
+            storage_commands::save_preferences,
+            environment_commands::environment_state,
+            environment_commands::change_environment,
+            environment_commands::change_variable,
+            environment_commands::reveal_variable,
+            environment_commands::retry_credential_cleanup
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Req");
