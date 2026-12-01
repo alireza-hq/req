@@ -1,0 +1,65 @@
+.storage-dialog:has(.transfer-dialog) {
+  width: min(590px, calc(100vw - 36px));
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+
+.transfer-dialog {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.transfer-dialog > .control {
+  justify-self: start;
+}
+
+.transfer-text {
+  min-width: 100%;
+  max-width: 100%;
+  resize: vertical;
+  padding: 8px;
+  color: var(--text);
+  font: 11px/1.5 var(--font-mono);
+}
+
+.transfer-review {
+  display: grid;
+  gap: 7px;
+  border-top: 1px solid var(--border);
+  margin-top: 5px;
+  padding-top: 9px;
+}
+
+.transfer-review h3 {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.transfer-review ul[aria-label='Import counts'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--muted);
+}
+
+.transfer-warnings {
+  list-style: disc;
+  margin-left: 17px;
+  color: var(--muted);
+}
+
+.transfer-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.transfer-check .row-checkbox {
+  flex: none;
+  margin-top: 2px;
+}
+
+.sidebar-heading .transfer-actions {
+  display: flex;
+}

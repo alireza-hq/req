@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { IconButton } from '../../components/ui/Button'
 import { ConfirmDialog, NameDialog } from '../../components/ui/Modal'
 import { Select } from '../../components/ui/Select'
+import { openTransfer } from '../portability/store'
 import type { WorkspaceChange } from './api'
 import { hasActiveWorkspaceWork, useLocalWorkspace } from './store'
 
@@ -72,6 +73,30 @@ export function WorkspacePicker() {
           </button>
           <button type="button" onClick={() => openAction('rename')}>
             Rename workspace
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(false)
+              openTransfer({ kind: 'import' })
+            }}
+          >
+            Import…
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(false)
+              openTransfer({
+                kind: 'export',
+                title: 'Export portable backup',
+                workspaceId: data.activeId,
+                entity: null,
+                formats: ['req_workspace'],
+              })
+            }}
+          >
+            Export portable backup…
           </button>
           <button
             type="button"

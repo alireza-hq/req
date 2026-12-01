@@ -7,6 +7,7 @@ import {
   LibraryBig,
   Plus,
   Search,
+  Upload,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { DragEvent, KeyboardEvent } from 'react'
@@ -15,6 +16,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { ConfirmDialog, Modal, NameDialog } from '../../components/ui/Modal'
 import { useWorkspace } from '../../stores/workspace'
 import { AuthProfileDialog } from '../environments/AuthProfileDialog'
+import { openTransfer } from '../portability/store'
 import { createRequest } from '../requests/request'
 import { useRequestTabs } from '../requests/tabs-store'
 import type { Destination, Tree, TreeChange } from '../storage/api'
@@ -414,6 +416,23 @@ export function PersistentCollections({ tree }: { tree: Tree }) {
                     </button>
                   </>
                 )}
+                {node.kind === 'collection' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenu(null)
+                      openTransfer({
+                        kind: 'export',
+                        title: 'Export collection',
+                        workspaceId: tree.workspaceId,
+                        entity: node.id,
+                        formats: ['req_collection', 'postman_collection'],
+                      })
+                    }}
+                  >
+                    Export collection…
+                  </button>
+                )}
                 <button type="button" onClick={() => rename(node)}>
                   Rename
                 </button>
@@ -476,13 +495,22 @@ export function PersistentCollections({ tree }: { tree: Tree }) {
     <>
       <div className="sidebar-heading">
         <h2 id="sidebar-heading">Collections</h2>
-        <IconButton
-          label="New collection"
-          disabled={busy}
-          onClick={() => showAction({ kind: 'collection' })}
-        >
-          <Plus aria-hidden="true" size={16} />
-        </IconButton>
+        <div className="transfer-actions">
+          <IconButton
+            label="Import"
+            disabled={busy}
+            onClick={() => openTransfer({ kind: 'import' })}
+          >
+            <Upload aria-hidden="true" size={15} />
+          </IconButton>
+          <IconButton
+            label="New collection"
+            disabled={busy}
+            onClick={() => showAction({ kind: 'collection' })}
+          >
+            <Plus aria-hidden="true" size={16} />
+          </IconButton>
+        </div>
       </div>
       <div className="field collection-search">
         <Search aria-hidden="true" size={14} />

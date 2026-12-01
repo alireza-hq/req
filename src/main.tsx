@@ -9,6 +9,7 @@ import './styles/requests.css'
 import './styles/responses.css'
 import './styles/storage.css'
 import './styles/environments.css'
+import './styles/portability.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Req requires an application root')

@@ -5,6 +5,7 @@ import { ConfirmDialog, NameDialog } from '../../components/ui/Modal'
 import { Select } from '../../components/ui/Select'
 import { useWorkspace } from '../../stores/workspace'
 import type { Tree } from '../storage/api'
+import { openTransfer } from '../portability/store'
 import { useLocalWorkspace } from '../storage/store'
 import { environments } from './environment'
 import type { EnvironmentChange, VariableScope } from './native'
@@ -114,6 +115,20 @@ function EnvironmentManager({ tree }: { tree: Tree }) {
               </Button>
               <Button onClick={() => setDialog('delete')} disabled={busy}>
                 Delete
+              </Button>
+              <Button
+                onClick={() =>
+                  openTransfer({
+                    kind: 'export',
+                    title: 'Export environment',
+                    workspaceId,
+                    entity: current.id,
+                    formats: ['postman_environment'],
+                  })
+                }
+                disabled={busy}
+              >
+                Export…
               </Button>
             </div>
           )}

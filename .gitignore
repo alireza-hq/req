@@ -10,6 +10,12 @@ src-tauri/gen/
 *.sqlite-*
 *.sqlite3
 *.sqlite3-*
+*.req.collection.json
+*.req.workspace.json
+*.postman_collection.json
+*.postman_environment.json
+*.exe
+*.pdb
 .env
 .env.*
 .DS_Store

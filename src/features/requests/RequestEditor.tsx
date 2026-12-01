@@ -1,6 +1,6 @@
-import { ArrowUpRight, Save, Square } from 'lucide-react'
+import { ArrowUpRight, Save, Square, Terminal } from 'lucide-react'
 import { useStore } from 'zustand'
-import { Button } from '../../components/ui/Button'
+import { Button, IconButton } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
 import { Tabs } from '../../components/ui/Tabs'
 import { modifierLabel } from '../../lib/platform'
@@ -26,6 +26,7 @@ export function RequestEditor({
   tab,
   onSave,
   onSend,
+  onExport,
   canSend,
   durable = false,
   saving = false,
@@ -33,6 +34,7 @@ export function RequestEditor({
   tab: RequestTab
   onSave: () => void
   onSend: () => void
+  onExport?: (() => void) | undefined
   canSend: boolean
   durable?: boolean
   saving?: boolean
@@ -105,6 +107,11 @@ export function RequestEditor({
           />
         </div>
         <div className="request-actions">
+          {onExport && (
+            <IconButton label="Copy as cURL" onClick={onExport}>
+              <Terminal size={14} aria-hidden="true" />
+            </IconButton>
+          )}
           {execution.kind === 'sending' ? (
             <Button
               aria-label="Cancel request"
