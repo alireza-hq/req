@@ -5,10 +5,14 @@ import { Select } from '../../components/ui/Select'
 import { Tabs } from '../../components/ui/Tabs'
 import { modifierLabel } from '../../lib/platform'
 import { usePreferences } from '../../stores/preferences'
+import { CredentialControl } from '../environments/CredentialControl'
+import { useRequestEnvironment } from '../environments/request-context'
+import { VariableInput } from '../environments/VariableInput'
 import { StorageControls } from '../storage/SaveRequestDialog'
 import { AuthEditor } from './AuthEditor'
 import { BodyEditor } from './BodyEditor'
 import type { EditorSection } from './editor-store'
+import { errorMessage } from './execution'
 import { ExecutionFields } from './ExecutionFields'
 import { KeyValueEditor } from './KeyValueEditor'
 import { HTTP_METHODS, isHttpMethod, methodLabel } from './request'
@@ -40,6 +44,16 @@ export function RequestEditor({
   const execution = useStore(tab.execution, ({ state }) => state)
   const cancel = useStore(tab.execution, (state) => state.cancel)
   const defaults = usePreferences((state) => state.execution)
+  const environment = useRequestEnvironment(tab.id, draft.url, Boolean(draft.urlSessionOnly))
+  const variables = durable ? environment.variables : undefined
+  const credentials =
+    environment.workspaceId && environment.requestId
+      ? {
+          workspaceId: environment.workspaceId,
+          requestId: environment.requestId,
+          slots: environment.preview?.slots ?? [],
+        }
+      : undefined
 
   return (
     <section aria-label="Request editor" className="request-editor" id="request-editor">
@@ -73,16 +87,21 @@ export function RequestEditor({
               value={draft.method.custom}
             />
           )}
-          <input
+          <VariableInput
             aria-label="Request URL"
             autoComplete="off"
             className="field request-url"
             id="request-url"
             inputMode="url"
-            onChange={(event) => update({ url: event.target.value })}
-            placeholder="https://api.example.com"
+            onChange={(url) => update({ url })}
+            placeholder={
+              credentials?.slots.includes('url')
+                ? 'Stored URL available'
+                : 'https://api.example.com'
+            }
             spellCheck={false}
             value={draft.url}
+            variables={variables}
           />
         </div>
         <div className="request-actions">
@@ -125,6 +144,26 @@ export function RequestEditor({
           </Button>
         </div>
       </div>
+      {durable && draft.url.includes('{{') && (
+        <div className="request-preview">
+          {environment.preview?.error ? (
+            <span role="status">{errorMessage(environment.preview.error)}</span>
+          ) : environment.preview?.url ? (
+            <span>
+              Resolved URL <code>{environment.preview.url}</code>
+            </span>
+          ) : (
+            <span>Resolved URL unavailable</span>
+          )}
+        </div>
+      )}
+      {(draft.method === 'GET' || draft.method === 'HEAD') &&
+        draft.body.format !== 'none' &&
+        draft.body.content && (
+          <p className="request-preview">
+            Some servers reject a body with {draft.method}. Req will send the body as entered.
+          </p>
+        )}
       <div className="request-sections">
         <Tabs<EditorSection>
           id="editor"
@@ -160,6 +199,8 @@ export function RequestEditor({
           <KeyValueEditor
             kind="param"
             durable={durable}
+            variables={variables}
+            credentials={credentials}
             onChange={(params) => update({ params })}
             rows={draft.params}
           />
@@ -168,15 +209,28 @@ export function RequestEditor({
           <KeyValueEditor
             kind="header"
             durable={durable}
+            variables={variables}
+            credentials={credentials}
             onChange={(headers) => update({ headers })}
             rows={draft.headers}
           />
         )}
         {section === 'body' && (
-          <BodyEditor body={draft.body} onChange={(body) => update({ body })} />
+          <BodyEditor
+            body={draft.body}
+            onChange={(body) => update({ body })}
+            variables={variables}
+          />
         )}
         {section === 'auth' && (
-          <AuthEditor onChange={(auth) => update({ auth })} value={draft.auth} durable={durable} />
+          <AuthEditor
+            onChange={(auth) => update({ auth })}
+            value={draft.auth}
+            durable={durable}
+            variables={variables}
+            inherited={environment.preview ? environment.preview.auth : undefined}
+            credentials={credentials}
+          />
         )}
         {section === 'options' && (
           <div className="request-options">
@@ -203,6 +257,28 @@ export function RequestEditor({
                 urlSessionOnly={draft.urlSessionOnly ?? false}
                 onChange={update}
               />
+            )}
+            {credentials && (
+              <div className="credential-actions">
+                {draft.urlSessionOnly && (
+                  <CredentialControl
+                    target={credentials}
+                    slot="url"
+                    field={{ kind: 'url' }}
+                    value={draft.url}
+                    label="URL"
+                  />
+                )}
+                {!draft.keepBody && draft.body.format !== 'none' && (
+                  <CredentialControl
+                    target={credentials}
+                    slot="body"
+                    field={{ kind: 'body' }}
+                    value={draft.body.content}
+                    label="body"
+                  />
+                )}
+              </div>
             )}
           </div>
         )}

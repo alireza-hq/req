@@ -1,4 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { loadAuth, storeAuth } from '../environments/native'
+import type { ExecutionContext, StoredAuth } from '../environments/native'
 import type { ExecutionSettings } from '../requests/execution-settings'
 import type { ApiRequest, RequestBody } from '../requests/request'
 import { createRequest, isHttpMethod, methodLabel } from '../requests/request'
@@ -69,6 +71,7 @@ export type ExecutionScope = {
   workspaceId: string
   requestId: string | null
   hideUrl?: boolean | undefined
+  context?: ExecutionContext
 }
 
 type StoredRequest = {
@@ -81,7 +84,7 @@ type StoredRequest = {
     params: StoredField[]
     headers: StoredField[]
     body: RequestBody
-    auth: { kind: 'basic' | 'bearer' | 'none' }
+    auth: StoredAuth
     execution: ExecutionSettings | null
     keepBody: boolean
     urlSessionOnly: boolean
@@ -109,7 +112,7 @@ export function forStorage(request: ApiRequest): StoredRequest {
       params: rows(request.params),
       headers: rows(request.headers),
       body: { ...request.body, content: request.keepBody ? request.body.content : '' },
-      auth: { kind: request.auth.kind },
+      auth: storeAuth(request.auth),
       execution: request.execution ?? null,
       keepBody: request.keepBody ?? false,
       urlSessionOnly: request.urlSessionOnly ?? false,
@@ -120,7 +123,6 @@ export function forStorage(request: ApiRequest): StoredRequest {
 export function fromStorage(request: StoredRequest): ApiRequest {
   const defaults = createRequest(request.id)
   const { configuration } = request
-  const kind = configuration.auth.kind
   const rows = (input: StoredField[]): ApiRequest['params'] =>
     input.map((row) => (row.sessionOnly ? { ...row, needsValue: true } : row))
   return {
@@ -132,12 +134,7 @@ export function fromStorage(request: StoredRequest): ApiRequest {
     params: rows(configuration.params),
     headers: rows(configuration.headers),
     body: configuration.body,
-    auth:
-      kind === 'basic'
-        ? { kind, username: '', password: '' }
-        : kind === 'bearer'
-          ? { kind, token: '' }
-          : { kind },
+    auth: loadAuth(configuration.auth),
     execution: configuration.execution ?? undefined,
     keepBody: configuration.keepBody,
     urlSessionOnly: configuration.urlSessionOnly,
@@ -157,6 +154,11 @@ const errors = {
   last_workspace: 'Create another workspace before deleting the last one.',
   conflict: 'The change conflicts with existing workspace data. Refresh and try again.',
   storage: 'Req could not complete the database operation. Try again.',
+  credential_unavailable:
+    'The operating system credential store is locked or unavailable. Unlock it and retry.',
+  credential_missing: 'This credential is missing. Enter a replacement value.',
+  credential_too_large:
+    'This value exceeds the credential store limit. Use a shorter value or keep it in memory.',
 }
 
 function knownError(code: string): code is keyof typeof errors {
@@ -186,6 +188,11 @@ export function storageError(error: unknown) {
           'query parameters',
           'body content (4 MiB maximum)',
           'duration',
+          'variable name',
+          'variable value',
+          'duplicate variable name',
+          'authentication',
+          'credential field',
         ].includes(field)
       )
         return `Check the ${field} and try again.`

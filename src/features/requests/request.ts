@@ -31,8 +31,10 @@ export type RequestBody = {
 
 export type Authentication =
   | { kind: 'none' }
+  | { kind: 'inherit' }
   | { kind: 'bearer'; token: string }
   | { kind: 'basic'; username: string; password: string }
+  | { kind: 'api_key'; name: string; placement: 'header' | 'query'; value: string }
 
 export type ApiRequest = {
   id: string

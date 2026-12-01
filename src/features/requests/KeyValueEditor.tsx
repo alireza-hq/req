@@ -1,6 +1,10 @@
-import { Plus, Trash2 } from 'lucide-react'
-import { useRef } from 'react'
+import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { IconButton } from '../../components/ui/Button'
+import { CredentialControl } from '../environments/CredentialControl'
+import type { CredentialTarget } from '../environments/CredentialControl'
+import type { VariableHint } from '../environments/template'
+import { VariableInput } from '../environments/VariableInput'
 import type { Header, Parameter } from './request'
 
 type KeyValueEditorProps = {
@@ -8,11 +12,21 @@ type KeyValueEditorProps = {
   rows: Parameter[] | Header[]
   onChange: (rows: Parameter[]) => void
   durable?: boolean
+  variables?: VariableHint[] | undefined
+  credentials?: CredentialTarget | undefined
 }
 
-export function KeyValueEditor({ kind, rows, onChange, durable }: KeyValueEditorProps) {
+export function KeyValueEditor({
+  kind,
+  rows,
+  onChange,
+  durable,
+  variables,
+  credentials,
+}: KeyValueEditorProps) {
   const newRow = useRef<string>(null)
   const addButton = useRef<HTMLButtonElement>(null)
+  const [revealed, setRevealed] = useState<string | null>(null)
   const item = kind === 'param' ? 'parameter' : 'header'
   const name = kind === 'param' ? 'Key' : 'Header'
 
@@ -51,7 +65,7 @@ export function KeyValueEditor({ kind, rows, onChange, durable }: KeyValueEditor
             </th>
             <th scope="col">{name}</th>
             <th scope="col">Value</th>
-            {durable && <th scope="col">Session only</th>}
+            {durable && <th scope="col">Private</th>}
             <th scope="col">
               <span className="sr-only">Actions</span>
             </th>
@@ -70,10 +84,10 @@ export function KeyValueEditor({ kind, rows, onChange, durable }: KeyValueEditor
                 />
               </td>
               <td>
-                <input
+                <VariableInput
                   aria-label={`${name} ${index + 1}`}
                   autoComplete="off"
-                  onChange={(event) => change(row.id, { name: event.target.value })}
+                  onChange={(name) => change(row.id, { name })}
                   placeholder={name}
                   ref={(input) => {
                     if (input && newRow.current === row.id) {
@@ -83,29 +97,54 @@ export function KeyValueEditor({ kind, rows, onChange, durable }: KeyValueEditor
                   }}
                   spellCheck={false}
                   value={row.name}
+                  variables={variables}
                 />
               </td>
               <td>
-                <input
+                <VariableInput
                   aria-label={`Value ${index + 1}`}
                   autoComplete="off"
-                  onChange={(event) =>
-                    change(row.id, { value: event.target.value, needsValue: false })
+                  onChange={(value) => change(row.id, { value, needsValue: false })}
+                  placeholder={
+                    credentials?.slots.includes(`${kind}:${row.id}`)
+                      ? 'Stored credential available'
+                      : row.needsValue
+                        ? 'Re-enter session value'
+                        : 'Value'
                   }
-                  placeholder={row.needsValue ? 'Re-enter session value' : 'Value'}
                   spellCheck={false}
+                  type={row.sessionOnly && revealed !== row.id ? 'password' : 'text'}
                   value={row.value}
+                  variables={variables}
                 />
               </td>
               {durable && (
                 <td className="storage-row-privacy">
-                  <input
-                    aria-label={`Keep ${item} ${index + 1} in session only`}
-                    checked={row.sessionOnly ?? false}
-                    className="row-checkbox"
-                    onChange={(event) => change(row.id, { sessionOnly: event.target.checked })}
-                    type="checkbox"
-                  />
+                  <div className="private-row-actions">
+                    <input
+                      aria-label={`Keep ${item} ${index + 1} in session only`}
+                      checked={row.sessionOnly ?? false}
+                      className="row-checkbox"
+                      onChange={(event) => change(row.id, { sessionOnly: event.target.checked })}
+                      type="checkbox"
+                    />
+                    {row.sessionOnly && (
+                      <IconButton
+                        label={revealed === row.id ? 'Mask field value' : 'Reveal field value'}
+                        onClick={() => setRevealed(revealed === row.id ? null : row.id)}
+                      >
+                        {revealed === row.id ? <EyeOff size={12} /> : <Eye size={12} />}
+                      </IconButton>
+                    )}
+                    {row.sessionOnly && credentials && (
+                      <CredentialControl
+                        target={credentials}
+                        field={{ kind: item, id: row.id }}
+                        slot={`${kind}:${row.id}`}
+                        value={row.value}
+                      />
+                    )}
+                  </div>
                 </td>
               )}
               <td>

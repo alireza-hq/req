@@ -11,8 +11,9 @@ const messages = {
   invalid_method: 'Enter a valid HTTP method without spaces.',
   invalid_framing:
     'Remove Transfer-Encoding and any duplicate or mismatched Content-Length header.',
-  invalid_auth: 'Check the Basic username or Bearer token in Auth.',
-  conflicting_auth: 'Choose an Authorization header or an Auth configuration before sending.',
+  invalid_auth: 'Check the authentication fields and key placement in Auth.',
+  conflicting_auth:
+    'An enabled header or query parameter conflicts with configured authentication. Remove the duplicate before sending.',
   invalid_settings: 'Check the timeout and redirect limit in Options.',
   dns: 'The hostname could not be resolved. Check the address or DNS settings.',
   connection: 'Could not connect. Check that the server is reachable and accepting requests.',
@@ -23,6 +24,18 @@ const messages = {
   redirect_limit:
     'The request reached its redirect limit. Check for a redirect loop or increase the limit.',
   invalid_redirect: 'The server returned an invalid or unsupported redirect URL.',
+  unsafe_redirect:
+    'Req blocked a redirect to another origin because the request URL or body contains credentials.',
+  invalid_variable: 'Check the variable syntax. Use {{variable_name}}.',
+  missing_variable:
+    'A required variable is missing or disabled. Check the selected environment and variable scopes.',
+  circular_variable:
+    'Variables refer to each other in a cycle. Edit the referenced definitions before sending.',
+  variable_limit:
+    'Variable expansion exceeded its size or nesting limit. Simplify the expressions.',
+  credential_missing: 'A required secret is missing. Enter a value in Variables or Auth and retry.',
+  credential_unavailable:
+    'Req could not read the operating system credential store. Unlock it and retry.',
   decode: 'The response compression could not be decoded. Check the server’s Content-Encoding.',
   cancelled: 'The request was cancelled.',
   busy: 'Eight requests are running. Wait for one to finish or cancel it.',
@@ -77,11 +90,17 @@ export type RequestSnapshot = {
   settings: ExecutionSettings
 }
 
-export function snapshotRequest(request: ApiRequest, defaults: ExecutionSettings): RequestSnapshot {
+export function enabledRows(rows: ApiRequest['params'], includeMissing: boolean) {
+  return rows.filter(({ enabled, needsValue }) => enabled && (includeMissing || !needsValue))
+}
+
+export function snapshotRequest(
+  request: ApiRequest,
+  defaults: ExecutionSettings,
+  includeMissing = false,
+): RequestSnapshot {
   const fields = (rows: ApiRequest['params']) =>
-    rows
-      .filter(({ enabled, needsValue }) => enabled && !needsValue)
-      .map(({ name, value }) => ({ name, value }))
+    enabledRows(rows, includeMissing).map(({ name, value }) => ({ name, value }))
   return {
     method: methodLabel(request.method),
     url: request.url,

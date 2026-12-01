@@ -7,12 +7,14 @@ import { StatusBar } from '../components/layout/StatusBar'
 import { TitleBar } from '../components/layout/TitleBar'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
+import { useEnvironmentCatalog } from '../features/environments/store'
 import { DiscardDialog } from '../features/requests/DiscardDialog'
 import { hasUnsavedChanges } from '../features/requests/editor-store'
-import { snapshotRequest } from '../features/requests/execution'
+import { enabledRows, snapshotRequest } from '../features/requests/execution'
 import { nativeHttpAvailable } from '../features/requests/native-execution'
 import { RequestEditor } from '../features/requests/RequestEditor'
 import { RequestTabs } from '../features/requests/RequestTabs'
+import { createRequest } from '../features/requests/request'
 import { requestTabs, useRequestTabs } from '../features/requests/tabs-store'
 import { ResponsePanel } from '../features/responses/ResponsePanel'
 import { persistentStorageAvailable } from '../features/storage/api'
@@ -68,14 +70,22 @@ function WorkspaceApp() {
   const [message, setMessage] = useState('')
   const [saveTarget, setSaveTarget] = useState<typeof active>(undefined)
   const { data, busy, switching, error } = useLocalWorkspace()
+  const workspaceId = data?.activeId
+  const loadEnvironments = useEnvironmentCatalog((state) => state.load)
   const httpAvailable = nativeHttpAvailable()
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
 
+  useEffect(() => {
+    if (workspaceId) void loadEnvironments(workspaceId)
+  }, [workspaceId, loadEnvironments])
+
   function openNew() {
-    requestTabs.getState().newTab()
+    requestTabs
+      .getState()
+      .newTab(data ? { ...createRequest(), auth: { kind: 'inherit' } } : undefined)
     focusNextFrame('request-url')
   }
 
@@ -118,16 +128,30 @@ function WorkspaceApp() {
   function send() {
     if (!active || !httpAvailable) return
     const { draft } = active.editor.getState()
+    const catalog = useEnvironmentCatalog.getState()
+    const environment = catalog.workspaceId === data?.activeId ? catalog.data : null
+    const rows = (items: typeof draft.params) =>
+      enabledRows(items, true).map((row) => ({
+        id: row.id,
+        secret: Boolean(row.sessionOnly),
+        missing: Boolean(row.needsValue),
+      }))
     const scope = data
       ? {
           workspaceId: data.activeId,
           requestId: data.tree.requests.some(({ id }) => id === draft.id) ? draft.id : null,
           hideUrl: draft.urlSessionOnly,
+          context: {
+            environmentId: environment?.activeId ?? null,
+            useActiveEnvironment: environment === null,
+            params: rows(draft.params),
+            headers: rows(draft.headers),
+          },
         }
       : undefined
     active.execution
       .getState()
-      .send(snapshotRequest(draft, usePreferences.getState().execution), scope)
+      .send(snapshotRequest(draft, usePreferences.getState().execution, Boolean(scope)), scope)
   }
 
   useEffect(() => {

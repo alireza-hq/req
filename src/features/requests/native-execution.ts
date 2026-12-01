@@ -10,7 +10,14 @@ export const nativeExecution: ExecutionTransport = {
       receive(result)
       if (scope) historyChanged()
     })
-    await invoke('start_request', { executionId, request, onComplete, scope })
+    const { context, ...historyScope } = scope ?? {}
+    await invoke('start_request', {
+      executionId,
+      request,
+      onComplete,
+      scope: scope ? historyScope : undefined,
+      context,
+    })
   },
   cancel: (executionId) => invoke<boolean>('cancel_request', { executionId }),
 }

@@ -14,6 +14,7 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ConfirmDialog, Modal, NameDialog } from '../../components/ui/Modal'
 import { useWorkspace } from '../../stores/workspace'
+import { AuthProfileDialog } from '../environments/AuthProfileDialog'
 import { createRequest } from '../requests/request'
 import { useRequestTabs } from '../requests/tabs-store'
 import type { Destination, Tree, TreeChange } from '../storage/api'
@@ -33,7 +34,7 @@ import type { DropPosition, TreeNode } from './persistent-tree'
 type Action =
   | { kind: 'collection' }
   | { kind: 'folder' | 'request'; destination: Destination }
-  | { kind: 'delete' | 'move'; node: TreeNode }
+  | { kind: 'delete' | 'move' | 'auth'; node: TreeNode }
 
 function reference({ id, kind }: TreeNode) {
   return { id, kind }
@@ -143,7 +144,7 @@ export function PersistentCollections({ tree }: { tree: Tree }) {
   function create(name: string) {
     if (!action) return
     let change: TreeChange
-    const draft = { ...createRequest(), name }
+    const draft = { ...createRequest(), name, auth: { kind: 'inherit' as const } }
     if (action.kind === 'collection') change = { kind: 'create_collection', name }
     else if (action.kind === 'folder')
       change = { kind: 'create_folder', name, destination: action.destination }
@@ -408,6 +409,9 @@ export function PersistentCollections({ tree }: { tree: Tree }) {
                     >
                       New request
                     </button>
+                    <button type="button" onClick={() => showAction({ kind: 'auth', node })}>
+                      Configure authentication…
+                    </button>
                   </>
                 )}
                 <button type="button" onClick={() => rename(node)}>
@@ -510,7 +514,15 @@ export function PersistentCollections({ tree }: { tree: Tree }) {
         />
       )}
       {action &&
-        (action.kind === 'move' ? (
+        (action.kind === 'auth' ? (
+          <AuthProfileDialog
+            workspaceId={tree.workspaceId}
+            name={action.node.name}
+            node={reference(action.node)}
+            collectionId={inside(action.node).collectionId}
+            onClose={() => setAction(null)}
+          />
+        ) : action.kind === 'move' ? (
           <MoveDialog
             node={action.node}
             tree={tree}

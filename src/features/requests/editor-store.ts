@@ -37,7 +37,8 @@ function sameRows(left: Parameter[], right: Parameter[]) {
 function sameAuth(left: Authentication, right: Authentication) {
   switch (left.kind) {
     case 'none':
-      return right.kind === 'none'
+    case 'inherit':
+      return right.kind === left.kind
     case 'bearer':
       return right.kind === 'bearer' && left.token === right.token
     case 'basic':
@@ -45,6 +46,13 @@ function sameAuth(left: Authentication, right: Authentication) {
         right.kind === 'basic' &&
         left.username === right.username &&
         left.password === right.password
+      )
+    case 'api_key':
+      return (
+        right.kind === 'api_key' &&
+        left.name === right.name &&
+        left.value === right.value &&
+        left.placement === right.placement
       )
   }
 }

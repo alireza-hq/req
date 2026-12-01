@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Select } from '../../components/ui/Select'
+import type { VariableHint } from '../environments/template'
 import type { RequestBody } from './request'
 
 const CodeEditor = lazy(() => import('../../components/ui/CodeEditor'))
@@ -7,9 +8,11 @@ const CodeEditor = lazy(() => import('../../components/ui/CodeEditor'))
 export function BodyEditor({
   body,
   onChange,
+  variables,
 }: {
   body: RequestBody
   onChange: (body: RequestBody) => void
+  variables?: VariableHint[] | undefined
 }) {
   return (
     <div className="body-editor">
@@ -46,6 +49,7 @@ export function BodyEditor({
             onChange={(content) => onChange({ ...body, content })}
             placeholder="Enter a request body"
             value={body.content}
+            variables={variables}
           />
         )}
       </Suspense>

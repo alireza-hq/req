@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { useLayout } from '../../stores/layout'
 import { usePreferences } from '../../stores/preferences'
 import { useWorkspace } from '../../stores/workspace'
+import { useEnvironmentCatalog } from '../environments/store'
 import { hasUnsavedChanges } from '../requests/editor-store'
 import type { ApiRequest } from '../requests/request'
 import { requestTabs } from '../requests/tabs-store'
@@ -107,6 +108,13 @@ export const useLocalWorkspace = create<LocalWorkspace>((set, get) => {
         const update = await storage.tree(data.activeId, change)
         requestTabs.getState().reconcileSaved(update.tree.requests, snapshot)
         set({ data: { ...data, tree: update.tree } })
+        if (
+          (change.kind === 'duplicate' || change.kind === 'delete') &&
+          change.node.kind === 'collection' &&
+          useEnvironmentCatalog.getState().workspaceId === data.activeId
+        ) {
+          void useEnvironmentCatalog.getState().load(data.activeId)
+        }
         return update
       } catch (error) {
         set({ error: storageError(error) })

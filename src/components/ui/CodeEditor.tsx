@@ -1,4 +1,4 @@
-import { editor } from 'monaco-editor/editor/editor.api'
+import { editor, languages, MarkerSeverity, Range } from 'monaco-editor/editor/editor.api'
 // Register the standalone services used by the JSON contribution.
 import 'monaco-editor/editor/common/services/treeViewsDndService'
 import 'monaco-editor/editor/contrib/codelens/browser/codeLensCache'
@@ -15,6 +15,8 @@ import { jsonDefaults } from 'monaco-editor/languages/features/json/register'
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import JsonWorker from 'monaco-editor/language/json/json.worker.js?worker'
 import { useEffect, useEffectEvent, useRef } from 'react'
+import { variableExpressions, variablePrefix } from '../../features/environments/template'
+import type { VariableHint } from '../../features/environments/template'
 import { usePreferences } from '../../stores/preferences'
 
 self.MonacoEnvironment = {
@@ -39,6 +41,7 @@ type CodeEditorProps = {
   readOnly?: boolean
   wrap?: boolean
   findRequest?: number
+  variables?: VariableHint[] | undefined
 }
 
 export default function CodeEditor({
@@ -50,6 +53,7 @@ export default function CodeEditor({
   readOnly = false,
   wrap = true,
   findRequest = 0,
+  variables,
 }: CodeEditorProps) {
   const element = useRef<HTMLDivElement>(null)
   const instanceRef = useRef<editor.IStandaloneCodeEditor>(null)
@@ -106,6 +110,76 @@ export default function CodeEditor({
   useEffect(() => {
     if (findRequest) void instanceRef.current?.getAction('actions.find')?.run()
   }, [findRequest])
+
+  useEffect(() => {
+    const instance = instanceRef.current
+    const model = instance?.getModel()
+    if (!instance || !model || !variables || readOnly) return
+    const byName = new Map(variables.map((variable) => [variable.name, variable]))
+    const decorations = instance.createDecorationsCollection()
+    function highlight() {
+      if (!model) return
+      const ranges = [...variableExpressions(model.getValue())].map((match) => {
+        const start = model.getPositionAt(match.index)
+        const end = model.getPositionAt(match.index + match[0].length)
+        const range = Range.fromPositions(start, end)
+        const name = match[1] ?? ''
+        return { range, name, available: byName.get(name)?.available ?? false }
+      })
+      decorations.set(
+        ranges.map(({ range, available }) => ({
+          range,
+          options: { inlineClassName: available ? 'variable-token' : 'variable-token-missing' },
+        })),
+      )
+      editor.setModelMarkers(
+        model,
+        'req-variables',
+        ranges
+          .filter(({ available }) => !available)
+          .map(({ range, name }) => ({
+            ...range,
+            message: `Unresolved variable ${name}`,
+            severity: MarkerSeverity.Warning,
+          })),
+      )
+    }
+    highlight()
+    const updated = model.onDidChangeContent(highlight)
+    const completion = languages.registerCompletionItemProvider(language, {
+      triggerCharacters: ['{'],
+      provideCompletionItems(candidate, position) {
+        if (candidate !== model) return { suggestions: [] }
+        const prefix = variablePrefix(
+          candidate.getLineContent(position.lineNumber).slice(0, position.column - 1),
+        )
+        if (!prefix) return { suggestions: [] }
+        const range = new Range(
+          position.lineNumber,
+          prefix.index + 1,
+          position.lineNumber,
+          position.column,
+        )
+        return {
+          suggestions: variables
+            .filter(({ name }) => name.startsWith(prefix[1] ?? ''))
+            .map(({ name, source }) => ({
+              label: name,
+              detail: source,
+              kind: languages.CompletionItemKind.Variable,
+              insertText: `{{${name}}}`,
+              range,
+            })),
+        }
+      },
+    })
+    return () => {
+      updated.dispose()
+      completion.dispose()
+      decorations.clear()
+      if (!model.isDisposed()) editor.setModelMarkers(model, 'req-variables', [])
+    }
+  }, [language, readOnly, variables])
 
   useEffect(() => {
     const styles = getComputedStyle(document.documentElement)
