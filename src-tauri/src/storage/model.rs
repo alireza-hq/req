@@ -211,12 +211,28 @@ pub enum BodyFormat {
     Text,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SavedAuth {
+    #[default]
+    Inherit,
     None,
-    Basic,
-    Bearer,
+    Basic {
+        #[serde(default)]
+        username: String,
+        #[serde(default)]
+        template: Option<String>,
+    },
+    Bearer {
+        #[serde(default)]
+        template: Option<String>,
+    },
+    ApiKey {
+        name: String,
+        placement: crate::http::KeyPlacement,
+        #[serde(default)]
+        template: Option<String>,
+    },
 }
 
 #[derive(Clone, Deserialize)]

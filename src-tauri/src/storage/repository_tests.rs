@@ -70,7 +70,10 @@ fn draft() -> RequestData {
                 format: BodyFormat::Text,
                 content: "fixture-body".into(),
             },
-            auth: SavedAuth::Basic,
+            auth: SavedAuth::Basic {
+                username: String::new(),
+                template: None,
+            },
             execution: Some(Preferences::default().execution),
             keep_body: false,
             url_session_only: false,

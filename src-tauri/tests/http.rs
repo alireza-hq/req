@@ -3,8 +3,8 @@ use std::{io::Write, sync::Arc, time::Duration};
 use async_compression::tokio::write::{BrotliEncoder, ZlibEncoder, ZstdEncoder};
 use flate2::{Compression, write::GzEncoder};
 use req::http::{
-    Authentication, ExecutionSettings, Field, HttpEngine, HttpError, RESPONSE_LIMIT, RequestBody,
-    RequestInput, ResponseBody,
+    Authentication, ExecutionSettings, Field, HttpEngine, HttpError, KeyPlacement, RESPONSE_LIMIT,
+    RequestBody, RequestInput, ResponseBody,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
@@ -204,6 +204,75 @@ async fn methods_query_headers_and_unicode_content() {
             }
         }
     }
+}
+
+#[tokio::test]
+async fn api_keys_apply_by_placement_and_remain_private_across_origins() {
+    let remote = serve(|request| {
+        Reply::text(
+            request
+                .headers
+                .iter()
+                .find(|(name, _)| name == "x-api-key")
+                .map_or("absent", |(_, value)| value),
+        )
+    })
+    .await;
+    let target = remote.url.clone();
+    let server = serve(move |request| {
+        if request.request_line.starts_with("GET /redirect") {
+            return Reply::redirect("302 Found", format!("{target}/?api_key=ignored"));
+        }
+        Reply::text(request.request_line.clone())
+    })
+    .await;
+    let engine = HttpEngine::new().unwrap();
+    let auth = |placement| Authentication::ApiKey {
+        name: if placement == KeyPlacement::Header {
+            "x-api-key"
+        } else {
+            "api_key"
+        }
+        .into(),
+        value: "temporary-fixture".into(),
+        placement,
+    };
+    let mut request = input(format!("{}/", remote.url));
+    request.auth = auth(KeyPlacement::Header);
+    assert_eq!(
+        text(engine.execute(request).await.unwrap().body),
+        "temporary-fixture"
+    );
+
+    let mut request = input(format!("{}/", server.url));
+    request.auth = auth(KeyPlacement::Query);
+    let response = engine.execute(request).await.unwrap();
+    assert!(text(response.body).contains("api_key=temporary-fixture"));
+    assert_eq!(response.final_url, "[redacted]");
+
+    let mut request = input(format!("{}/?api_key=manual", server.url));
+    request.auth = auth(KeyPlacement::Query);
+    assert!(matches!(
+        engine.execute(request).await,
+        Err(HttpError::ConflictingAuth)
+    ));
+    let mut request = input(format!("{}/", server.url));
+    request.auth = auth(KeyPlacement::Header);
+    request.headers.push(field("X-API-KEY", "manual"));
+    assert!(matches!(
+        engine.execute(request).await,
+        Err(HttpError::ConflictingAuth)
+    ));
+
+    let mut request = input(format!("{}/redirect", server.url));
+    request.auth = auth(KeyPlacement::Header);
+    assert_eq!(text(engine.execute(request).await.unwrap().body), "absent");
+    let mut request = input(format!("{}/redirect", server.url));
+    request.auth = auth(KeyPlacement::Query);
+    assert!(matches!(
+        engine.execute(request).await,
+        Err(HttpError::UnsafeRedirect)
+    ));
 }
 
 #[tokio::test]

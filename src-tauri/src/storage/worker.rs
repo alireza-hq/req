@@ -32,6 +32,9 @@ impl Database {
         let (deliver, result) = oneshot::channel();
         self.queue
             .send(Box::new(move |store, path| {
+                if deliver.is_closed() {
+                    return;
+                }
                 let result = initialize(store, path).and_then(operation);
                 let _ = deliver.send(result);
             }))

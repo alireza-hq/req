@@ -1,7 +1,7 @@
 use req::http::{HttpEngine, HttpError, HttpResponse, RequestInput};
 use req::storage::{
-    Database, ExecutionScope, HistoryOutcome, RecordExecution, history_origin, now_ms,
-    safe_history_method,
+    Database, ExecutionContext, ExecutionScope, HistoryOutcome, RecordExecution, history_origin,
+    now_ms, safe_history_method,
 };
 use serde::Serialize;
 use std::time::Instant;
@@ -30,12 +30,14 @@ pub fn start_request(
     execution_id: String,
     request: RequestInput,
     scope: Option<ExecutionScope>,
+    context: Option<ExecutionContext>,
     on_complete: Channel<ExecutionResult>,
 ) -> Result<(), HttpError> {
     let id = Uuid::parse_str(&execution_id).map_err(|_| HttpError::Native)?;
     let execution = state.executions.register(id)?;
     let engine = state.engine.clone();
     let database = database.inner().clone();
+    let resolve_scope = scope.clone();
     let metadata = scope.map(|scope| {
         let origin = history_origin(&request.url, scope.hide_url);
         (
@@ -47,7 +49,19 @@ pub fn start_request(
         )
     });
     tauri::async_runtime::spawn(async move {
-        let result = match execution.run(engine.execute(request)).await {
+        let run = async {
+            if let Some(scope) = resolve_scope {
+                let context = context.unwrap_or_default();
+                let (input, privacy) = database
+                    .execute(move |store| Ok(store.resolve_request(request, &scope, &context)))
+                    .await
+                    .map_err(|_| HttpError::Native)??;
+                engine.execute_protected(input, privacy).await
+            } else {
+                engine.execute(request).await
+            }
+        };
+        let result = match execution.run(run).await {
             Ok(response) => ExecutionResult::Completed {
                 response: Box::new(response),
             },

@@ -14,4 +14,8 @@ commands.allow = [
   "change_variable",
   "reveal_variable",
   "retry_credential_cleanup",
+  "request_preview",
+  "auth_profile",
+  "save_auth_profile",
+  "save_request_secret",
 ]

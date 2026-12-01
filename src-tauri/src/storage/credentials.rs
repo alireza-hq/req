@@ -1,4 +1,5 @@
-use keyring::v1::{Entry, Error};
+use keyring::v1::Error;
+use keyring_core::Entry;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::Deserialize;
 
@@ -12,6 +13,26 @@ pub trait CredentialStore: Send {
 
 pub(super) struct NativeCredentials;
 
+impl NativeCredentials {
+    fn entry(target: &str) -> keyring_core::Result<Entry> {
+        #[cfg(target_os = "windows")]
+        {
+            if keyring::v1::Entry::store_status().is_err() {
+                return Err(Error::NoDefaultStore);
+            }
+            Entry::new_with_modifiers(
+                target,
+                "Req",
+                &std::collections::HashMap::from([("target", target), ("persistence", "local")]),
+            )
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            keyring::v1::Entry::new(target, "Req").map(|entry| entry.inner)
+        }
+    }
+}
+
 fn native_error(error: Error) -> StoreError {
     match error {
         Error::NoEntry => StoreError::CredentialMissing,
@@ -22,19 +43,19 @@ fn native_error(error: Error) -> StoreError {
 
 impl CredentialStore for NativeCredentials {
     fn write(&self, target: &str, value: &str) -> StoreResult<()> {
-        Entry::new(target, "Req")
+        Self::entry(target)
             .and_then(|entry| entry.set_password(value))
             .map_err(native_error)
     }
 
     fn read(&self, target: &str) -> StoreResult<String> {
-        Entry::new(target, "Req")
+        Self::entry(target)
             .and_then(|entry| entry.get_password())
             .map_err(native_error)
     }
 
     fn delete(&self, target: &str) -> StoreResult<()> {
-        match Entry::new(target, "Req").and_then(|entry| entry.delete_credential()) {
+        match Self::entry(target).and_then(|entry| entry.delete_credential()) {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
             Err(error) => Err(native_error(error)),
         }
@@ -43,10 +64,10 @@ impl CredentialStore for NativeCredentials {
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct SecretOwner {
-    workspace: String,
-    kind: &'static str,
-    id: String,
-    slot: String,
+    pub(super) workspace: String,
+    pub(super) kind: &'static str,
+    pub(super) id: String,
+    pub(super) slot: String,
 }
 
 impl SecretOwner {
@@ -59,7 +80,7 @@ impl SecretOwner {
         }
     }
 
-    fn target(&self, db: &Connection) -> StoreResult<Option<String>> {
+    pub(super) fn target(&self, db: &Connection) -> StoreResult<Option<String>> {
         let target = db.query_row(
             "SELECT target FROM credential_refs WHERE workspace_id = ?1 AND kind = ?2 AND owner_id = ?3 AND slot = ?4",
             params![self.workspace, self.kind, self.id, self.slot], |row| row.get(0),
@@ -67,13 +88,36 @@ impl SecretOwner {
         Ok(target)
     }
 
-    fn remove_ref(&self, db: &Connection) -> StoreResult<()> {
+    pub(super) fn remove_ref(&self, db: &Connection) -> StoreResult<()> {
         db.execute(
             "DELETE FROM credential_refs WHERE workspace_id = ?1 AND kind = ?2 AND owner_id = ?3 AND slot = ?4",
             params![self.workspace, self.kind, self.id, self.slot],
         )?;
         Ok(())
     }
+}
+
+fn vault_instance(db: &Connection) -> StoreResult<String> {
+    let id: String = db.query_row("SELECT id FROM vault_instance", [], |row| row.get(0))?;
+    if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(StoreError::Storage);
+    }
+    Ok(id)
+}
+
+fn valid_target(target: &str, instance: &str, owner: Option<&SecretOwner>) -> bool {
+    let parts: Vec<_> = target.split('/').collect();
+    let ["app.req.desktop", namespace, workspace, kind, id, key] = parts.as_slice() else {
+        return false;
+    };
+    *namespace == instance
+        && matches!(*kind, "variable" | "request" | "folder" | "collection")
+        && [workspace, id, key]
+            .into_iter()
+            .all(|value| super::validate_id(value).is_ok())
+        && owner.is_none_or(|owner| {
+            owner.workspace == *workspace && owner.kind == *kind && owner.id == *id
+        })
 }
 
 #[derive(Default, Deserialize)]
@@ -98,6 +142,9 @@ impl Store {
         let target = owner
             .target(&self.connection)?
             .ok_or(StoreError::CredentialMissing)?;
+        if !valid_target(&target, &vault_instance(&self.connection)?, Some(owner)) {
+            return Err(StoreError::CredentialUnavailable);
+        }
         self.credentials.read(&target)
     }
 
@@ -112,8 +159,9 @@ impl Store {
                 .query_map([now_ms()], |row| row.get::<_, String>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?
         };
+        let instance = vault_instance(&db)?;
         for target in targets {
-            if self.credentials.delete(&target).is_ok() {
+            if valid_target(&target, &instance, None) && self.credentials.delete(&target).is_ok() {
                 db.execute("DELETE FROM credential_cleanup WHERE target = ?1", [target])?;
             }
         }
@@ -132,7 +180,8 @@ impl Store {
                 "variable" => "SELECT 1 FROM variables WHERE workspace_id = ?1 AND id = ?2 AND secret = 1",
                 "collection" => "SELECT 1 FROM collections WHERE workspace_id = ?1 AND id = ?2",
                 "folder" => "SELECT 1 FROM folders f JOIN collections c ON f.collection_id = c.id WHERE c.workspace_id = ?1 AND f.id = ?2",
-                "request" => "SELECT 1 FROM requests r JOIN collections c ON r.collection_id = c.id WHERE c.workspace_id = ?1 AND r.id = ?2",
+                "request" => return super::auth::request_slots(&self.connection, &owner.workspace, &owner.id)
+                    .is_ok_and(|slots| slots.contains(&owner.slot)),
                 _ => return false,
             };
             self.connection.query_row(query, params![owner.workspace, owner.id], |_| Ok(())).is_ok()
@@ -151,9 +200,7 @@ impl Store {
             return Err(StoreError::CredentialTooLarge);
         }
         let staged = if matches!(change, SecretChange::Persistent { .. }) {
-            let instance: String =
-                self.connection
-                    .query_row("SELECT id FROM vault_instance", [], |row| row.get(0))?;
+            let instance = vault_instance(&self.connection)?;
             let target = format!(
                 "app.req.desktop/{instance}/{}/{}/{}/{}",
                 owner.workspace,

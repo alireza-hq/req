@@ -6,7 +6,9 @@ use reqwest::{
     },
 };
 
-use super::{Authentication, HttpError, RedirectHop, RequestBody, RequestInput};
+use super::{
+    Authentication, HttpError, KeyPlacement, RedirectHop, RequestBody, RequestInput, RequestPrivacy,
+};
 
 fn validate_url(url: &Url) -> Result<(), HttpError> {
     if !matches!(url.scheme(), "http" | "https") {
@@ -81,15 +83,58 @@ pub(super) fn prepare(client: &Client, input: RequestInput) -> Result<Request, H
         .entry(ACCEPT_ENCODING)
         .or_insert(HeaderValue::from_static("gzip, br, deflate, zstd"));
 
-    if headers.contains_key(AUTHORIZATION) && !matches!(input.auth, Authentication::None) {
+    if headers.contains_key(AUTHORIZATION)
+        && matches!(
+            input.auth,
+            Authentication::Basic { .. } | Authentication::Bearer { .. }
+        )
+    {
         return Err(HttpError::ConflictingAuth);
+    }
+    if let Authentication::ApiKey {
+        name,
+        value,
+        placement,
+    } = &input.auth
+    {
+        if name.is_empty()
+            || value.is_empty()
+            || name.chars().chain(value.chars()).any(char::is_control)
+        {
+            return Err(HttpError::InvalidAuth);
+        }
+        match placement {
+            KeyPlacement::Header => {
+                let name =
+                    HeaderName::from_bytes(name.as_bytes()).map_err(|_| HttpError::InvalidAuth)?;
+                if headers.contains_key(&name) {
+                    return Err(HttpError::ConflictingAuth);
+                }
+                if matches!(
+                    name,
+                    CONTENT_LENGTH | CONTENT_TYPE | TRANSFER_ENCODING | ACCEPT_ENCODING
+                ) {
+                    return Err(HttpError::InvalidAuth);
+                }
+                let mut value = HeaderValue::from_bytes(value.as_bytes())
+                    .map_err(|_| HttpError::InvalidAuth)?;
+                value.set_sensitive(true);
+                headers.insert(name, value);
+            }
+            KeyPlacement::Query => {
+                if url.query_pairs().any(|(key, _)| key == name.as_str()) {
+                    return Err(HttpError::ConflictingAuth);
+                }
+                url.query_pairs_mut().append_pair(name, value);
+            }
+        }
     }
     let mut request = client.request(method, url).headers(headers);
     if let Some(body) = body {
         request = request.body(body);
     }
     request = match input.auth {
-        Authentication::None => request,
+        Authentication::None | Authentication::Inherit | Authentication::ApiKey { .. } => request,
         Authentication::Basic { username, password } => {
             if username.contains(':')
                 || username
@@ -122,6 +167,7 @@ pub(super) fn follow(
     response: &Response,
     redirects: &mut Vec<RedirectHop>,
     max_redirects: u8,
+    privacy: RequestPrivacy,
 ) -> Result<bool, HttpError> {
     let status = response.status();
     if !matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308) {
@@ -146,6 +192,9 @@ pub(super) fn follow(
     let cross_origin = request.url().origin() != target.origin();
     let rewrite = (matches!(status.as_u16(), 301 | 302) && request.method() == Method::POST)
         || (status == StatusCode::SEE_OTHER && request.method() != Method::HEAD);
+    if cross_origin && (privacy.url || (privacy.body && !rewrite)) {
+        return Err(HttpError::UnsafeRedirect);
+    }
     redirects.push(RedirectHop {
         status: status.as_u16(),
         from_url: request.url().to_string(),

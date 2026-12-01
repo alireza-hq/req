@@ -41,7 +41,11 @@ fn main() {
             environment_commands::change_environment,
             environment_commands::change_variable,
             environment_commands::reveal_variable,
-            environment_commands::retry_credential_cleanup
+            environment_commands::retry_credential_cleanup,
+            environment_commands::request_preview,
+            environment_commands::auth_profile,
+            environment_commands::save_auth_profile,
+            environment_commands::save_request_secret
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Req");

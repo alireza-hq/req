@@ -30,8 +30,32 @@ pub enum RequestBody {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Authentication {
     None,
-    Basic { username: String, password: String },
-    Bearer { token: String },
+    Inherit,
+    Basic {
+        username: String,
+        password: String,
+    },
+    Bearer {
+        token: String,
+    },
+    ApiKey {
+        name: String,
+        value: String,
+        placement: KeyPlacement,
+    },
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyPlacement {
+    Header,
+    Query,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct RequestPrivacy {
+    pub url: bool,
+    pub body: bool,
 }
 
 #[derive(Deserialize)]
@@ -116,6 +140,13 @@ pub enum HttpError {
     Timeout,
     RedirectLimit,
     InvalidRedirect,
+    UnsafeRedirect,
+    InvalidVariable,
+    MissingVariable,
+    CircularVariable,
+    VariableLimit,
+    CredentialMissing,
+    CredentialUnavailable,
     Decode,
     Cancelled,
     Busy,

@@ -1,3 +1,4 @@
+use crate::variables::{template_only, valid_template_url};
 use reqwest::{Method, Url};
 use std::collections::HashSet;
 
@@ -9,7 +10,7 @@ use super::{
 const MAX_BODY: usize = 4 * 1024 * 1024;
 const MAX_URL: usize = 16 * 1024;
 
-fn sensitive_name(value: &str) -> bool {
+pub(super) fn sensitive_name(value: &str) -> bool {
     let normalized = value.trim().to_ascii_lowercase().replace('_', "-");
     [
         "authorization",
@@ -49,7 +50,7 @@ fn scrub_fields(fields: &mut [RequestField], name: &'static str) -> StoreResult<
         {
             return Err(StoreError::InvalidInput { field: name });
         }
-        if field.session_only || sensitive_name(&field.name) {
+        if field.session_only || (sensitive_name(&field.name) && !template_only(&field.value)) {
             field.session_only = true;
             field.value.clear();
         } else if field.value.len() > 64 * 1024 || field.value.contains('\0') {
@@ -75,7 +76,7 @@ fn valid_http_url(value: &str) -> Option<Url> {
 }
 
 pub fn history_origin(value: &str, hide: bool) -> String {
-    if hide {
+    if hide || value.contains("{{") {
         return String::new();
     }
     valid_http_url(value)
@@ -86,6 +87,35 @@ pub fn history_origin(value: &str, hide: bool) -> String {
 fn saved_url(value: &str) -> StoreResult<String> {
     if value.is_empty() {
         return Ok(String::new());
+    }
+    if value.contains("{{") {
+        if value.len() > MAX_URL
+            || value.trim() != value
+            || value.chars().any(char::is_control)
+            || value.contains('\\')
+            || !valid_template_url(value)
+        {
+            return Err(StoreError::InvalidInput { field: "URL" });
+        }
+        let base = value.split_once('#').map_or(value, |(base, _)| base);
+        let Some((path, query)) = base.split_once('?') else {
+            return Ok(base.to_owned());
+        };
+        let pairs = query
+            .split('&')
+            .filter(|part| {
+                let (key, value) = part.split_once('=').unwrap_or((part, ""));
+                let sensitive = Url::parse(&format!("https://example.test/?{key}=x"))
+                    .is_ok_and(|parsed| parsed.query_pairs().any(|(key, _)| sensitive_name(&key)));
+                !sensitive || template_only(value)
+            })
+            .collect::<Vec<_>>()
+            .join("&");
+        return Ok(if pairs.is_empty() {
+            path.to_owned()
+        } else {
+            format!("{path}?{pairs}")
+        });
     }
     let mut url = valid_http_url(value).ok_or(StoreError::InvalidInput { field: "URL" })?;
     let _ = url.set_username("");
@@ -121,6 +151,7 @@ pub(super) fn sanitize(request: &mut RequestData) -> StoreResult<()> {
         });
     }
     let config = &mut request.configuration;
+    config.auth.validate()?;
     if config.url_session_only {
         request.url.clear();
     } else {

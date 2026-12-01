@@ -51,6 +51,22 @@ impl HttpEngine {
     }
 
     pub async fn execute(&self, input: RequestInput) -> Result<HttpResponse, HttpError> {
+        self.execute_protected(input, RequestPrivacy::default())
+            .await
+    }
+
+    pub async fn execute_protected(
+        &self,
+        input: RequestInput,
+        mut privacy: RequestPrivacy,
+    ) -> Result<HttpResponse, HttpError> {
+        privacy.url |= matches!(
+            &input.auth,
+            Authentication::ApiKey {
+                placement: KeyPlacement::Query,
+                ..
+            }
+        );
         let start = Instant::now();
         let settings = &input.settings;
         if !(1..=MAX_TIMEOUT_MS).contains(&settings.timeout_ms)
@@ -74,18 +90,32 @@ impl HttpEngine {
                     .await
                     .map_err(|error| classify_transport(&error))?;
                 if follow_redirects
-                    && request::follow(&mut request, &response, &mut redirects, max_redirects)?
+                    && request::follow(
+                        &mut request,
+                        &response,
+                        &mut redirects,
+                        max_redirects,
+                        privacy,
+                    )?
                 {
                     continue;
                 }
-                return response::collect(
+                let mut response = response::collect(
                     response,
                     redirects,
                     start,
                     request.method() == Method::HEAD,
                     self.limit,
                 )
-                .await;
+                .await?;
+                if privacy.url {
+                    response.final_url = "[redacted]".into();
+                    for hop in &mut response.redirects {
+                        hop.from_url = "[redacted]".into();
+                        hop.to_url = "[redacted]".into();
+                    }
+                }
+                return Ok(response);
             }
         })
         .await

@@ -3412,6 +3412,7 @@ dependencies = [
  "futures-util",
  "hyper",
  "keyring",
+ "keyring-core",
  "mime",
  "rcgen",
  "reqwest",

@@ -44,13 +44,17 @@ fn tree(database: &Connection, workspace: &str) -> StoreResult<Tree> {
     })
 }
 
-struct Located {
-    name: String,
+pub(super) struct Located {
+    pub(super) name: String,
     description: Option<String>,
-    parent: Option<Destination>,
+    pub(super) parent: Option<Destination>,
 }
 
-fn locate(database: &Connection, workspace: &str, node: &NodeRef) -> StoreResult<Located> {
+pub(super) fn locate(
+    database: &Connection,
+    workspace: &str,
+    node: &NodeRef,
+) -> StoreResult<Located> {
     validate_id(&node.id)?;
     let sql = match node.kind {
         NodeKind::Collection => {
@@ -79,7 +83,7 @@ fn locate(database: &Connection, workspace: &str, node: &NodeRef) -> StoreResult
     })?)
 }
 
-fn ancestors(
+pub(super) fn ancestors(
     database: &Connection,
     workspace: &str,
     destination: &Destination,
@@ -110,10 +114,11 @@ fn ancestors(
     }
     rows(
         database,
-        "WITH RECURSIVE ancestors(id, parent_id) AS (
-           SELECT id, parent_id FROM folders WHERE id = ?1
-           UNION SELECT f.id, f.parent_id FROM folders f JOIN ancestors a ON f.id = a.parent_id
-         ) SELECT id FROM ancestors",
+        "WITH RECURSIVE ancestors(id, parent_id, depth) AS (
+           SELECT id, parent_id, 0 FROM folders WHERE id = ?1
+           UNION ALL SELECT f.id, f.parent_id, a.depth + 1
+               FROM folders f JOIN ancestors a ON f.id = a.parent_id WHERE a.depth < 64
+         ) SELECT id FROM ancestors ORDER BY depth",
         folder,
         |row| row.get(0),
     )
@@ -236,6 +241,7 @@ fn duplicate_branch(
     }
     let source = original.parent.ok_or(StoreError::InvalidMove)?;
     let id = insert_folder(database, target, &name, original.description.as_deref())?;
+    super::auth::clone_profile(database, node, &id)?;
     let branch = Destination {
         collection_id: source.collection_id,
         folder_id: Some(node.id.clone()),
@@ -257,6 +263,29 @@ fn duplicate(database: &Connection, workspace: &str, node: &NodeRef) -> StoreRes
     }
     let name = copy_name(&located.name);
     let collection = insert_collection(database, workspace, &name, located.description.as_deref())?;
+    super::auth::clone_profile(database, node, &collection)?;
+    for variable in super::environments::variables(database, workspace)? {
+        if variable.scope
+            == (super::VariableScope::Collection {
+                id: node.id.clone(),
+            })
+        {
+            database.execute(
+                "INSERT INTO variables VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    new_id(),
+                    workspace,
+                    collection,
+                    variable.name,
+                    variable.value,
+                    variable.description,
+                    variable.enabled,
+                    variable.secret,
+                    variable.position
+                ],
+            )?;
+        }
+    }
     let source = Destination {
         collection_id: node.id.clone(),
         folder_id: None,
@@ -381,6 +410,7 @@ fn save(
             "UPDATE requests SET name = ?1, description = ?2, method = ?3, url = ?4, configuration = ?5, modified_at = ?6 WHERE id = ?7",
             params![request.name, request.description, request.method, request.url, data, now_ms(), request.id])?;
     }
+    super::auth::prune_request_refs(database, workspace, &request.id, &request.configuration)?;
     Ok(request.id)
 }
 
