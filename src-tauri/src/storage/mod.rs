@@ -1,6 +1,7 @@
 mod auth;
 mod credentials;
 mod environments;
+mod export_curl;
 mod history;
 mod model;
 mod portability;
@@ -15,6 +16,7 @@ mod workspaces;
 pub use auth::{AuthProfile, RequestSecret};
 pub use credentials::{CredentialStore, SecretChange, SecretOwner};
 pub use environments::*;
+pub use export_curl::{CurlExport, CurlExportOptions};
 pub use model::*;
 pub use portability::{ConflictChoice, ImportOutcome};
 pub(crate) use privacy::saved_url;

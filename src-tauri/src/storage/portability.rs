@@ -731,7 +731,7 @@ impl<'a> ExportTree<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::{CredentialStore, WorkspaceChange};
+    use crate::storage::CredentialStore;
     use std::sync::{Arc, Mutex};
 
     fn fixture() -> p::Parsed {

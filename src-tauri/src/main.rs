@@ -5,6 +5,7 @@ mod commands;
 mod environment_commands;
 mod executions;
 mod storage_commands;
+mod transfer_commands;
 
 use req::http::HttpEngine;
 use req::storage::Database;
@@ -12,6 +13,8 @@ use tauri::Manager;
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(transfer_commands::Transfers::default())
         .setup(|app| {
             let engine =
                 HttpEngine::new().map_err(|_| std::io::Error::other("HTTP client setup failed"))?;
@@ -45,7 +48,15 @@ fn main() {
             environment_commands::request_preview,
             environment_commands::auth_profile,
             environment_commands::save_auth_profile,
-            environment_commands::save_request_secret
+            environment_commands::save_request_secret,
+            transfer_commands::preview_curl_import,
+            transfer_commands::pick_portable_import,
+            transfer_commands::commit_portable_import,
+            transfer_commands::discard_portable_preview,
+            transfer_commands::preview_portable_export,
+            transfer_commands::save_portable_export,
+            transfer_commands::preview_curl_export,
+            transfer_commands::confirm_sensitive_curl_export
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Req");

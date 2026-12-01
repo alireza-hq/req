@@ -236,9 +236,19 @@ impl Store {
 
     pub fn resolve_request(
         &self,
+        input: RequestInput,
+        scope: &ExecutionScope,
+        context: &ExecutionContext,
+    ) -> Result<(RequestInput, RequestPrivacy), HttpError> {
+        self.resolve_request_mode(input, scope, context, false)
+    }
+
+    pub(super) fn resolve_request_mode(
+        &self,
         mut input: RequestInput,
         scope: &ExecutionScope,
         context: &ExecutionContext,
+        redact: bool,
     ) -> Result<(RequestInput, RequestPrivacy), HttpError> {
         let workspace = &scope.workspace_id;
         let destination = self.destination(scope, context).map_err(prepare_error)?;
@@ -257,8 +267,15 @@ impl Store {
                 self.read_secret(&SecretOwner::new(workspace, "variable", id, "value"))
                     .map_err(prepare_error)
             },
-            false,
+            redact,
         );
+        let read = |owner: &SecretOwner| {
+            if redact {
+                Ok(REDACTED.into())
+            } else {
+                self.read_secret(owner).map_err(prepare_error)
+            }
+        };
         let slots = scope
             .request_id
             .as_deref()
@@ -270,10 +287,7 @@ impl Store {
             if let Some(id) = &scope.request_id
                 && slots.iter().any(|entry| entry == slot)
             {
-                return self
-                    .read_secret(&SecretOwner::new(workspace, "request", id, slot))
-                    .map(Some)
-                    .map_err(prepare_error);
+                return read(&SecretOwner::new(workspace, "request", id, slot)).map(Some);
             }
             Ok(None)
         };
@@ -306,13 +320,16 @@ impl Store {
                 if context_row.is_some_and(|row| row.missing) && !explicit {
                     continue;
                 }
-                let expanded_value = if value.is_empty()
+                let expanded_value = if redact && context_row.is_some_and(|row| row.secret) {
+                    crate::variables::Expanded {
+                        text: REDACTED.into(),
+                        secret: true,
+                    }
+                } else if value.is_empty()
                     && let (Some(request), Some(slot)) = (&scope.request_id, slot)
                     && explicit
                 {
-                    let text = self
-                        .read_secret(&SecretOwner::new(workspace, "request", request, &slot))
-                        .map_err(prepare_error)?;
+                    let text = read(&SecretOwner::new(workspace, "request", request, &slot))?;
                     crate::variables::Expanded { text, secret: true }
                 } else {
                     resolver.expand(&value)?
@@ -351,25 +368,7 @@ impl Store {
                 .inherited(workspace, destination.as_ref())
                 .map_err(prepare_error)?
             {
-                input.auth = match saved {
-                    SavedAuth::Inherit | SavedAuth::None => Authentication::None,
-                    SavedAuth::Basic { username, template } => Authentication::Basic {
-                        username,
-                        password: template.unwrap_or_default(),
-                    },
-                    SavedAuth::Bearer { template } => Authentication::Bearer {
-                        token: template.unwrap_or_default(),
-                    },
-                    SavedAuth::ApiKey {
-                        name,
-                        placement,
-                        template,
-                    } => Authentication::ApiKey {
-                        name,
-                        placement,
-                        value: template.unwrap_or_default(),
-                    },
-                };
+                input.auth = auth_input(saved);
                 auth_owner = Some(node);
             } else {
                 input.auth = Authentication::None;
@@ -393,22 +392,56 @@ impl Store {
                 && let Some(owner) = auth_owner
                 && (owner.kind != NodeKind::Request || slots.iter().any(|entry| entry == slot))
             {
-                *secret = self
-                    .read_secret(&SecretOwner::new(
-                        workspace,
-                        owner.kind.label(),
-                        &owner.id,
-                        slot,
-                    ))
-                    .map_err(prepare_error)?;
+                *secret = read(&SecretOwner::new(
+                    workspace,
+                    owner.kind.label(),
+                    &owner.id,
+                    slot,
+                ))?;
                 return Ok((input, privacy));
             }
             if secret.is_empty() && !matches!(slot, "basic_password") {
-                return Err(HttpError::CredentialMissing);
+                if !redact {
+                    return Err(HttpError::CredentialMissing);
+                }
+                *secret = REDACTED.into();
             }
             *secret = resolver.expand(secret)?.text;
         }
         Ok((input, privacy))
+    }
+
+    pub(super) fn export_auth_template(
+        &self,
+        scope: &ExecutionScope,
+        context: &ExecutionContext,
+    ) -> StoreResult<Authentication> {
+        let destination = self.destination(scope, context)?;
+        Ok(self
+            .inherited(&scope.workspace_id, destination.as_ref())?
+            .map_or(Authentication::None, |(_, auth)| auth_input(auth)))
+    }
+}
+
+fn auth_input(auth: SavedAuth) -> Authentication {
+    match auth {
+        SavedAuth::Inherit | SavedAuth::None => Authentication::None,
+        SavedAuth::Basic { username, template } => Authentication::Basic {
+            username,
+            password: template.unwrap_or_default(),
+        },
+        SavedAuth::Bearer { template } => Authentication::Bearer {
+            token: template.unwrap_or_default(),
+        },
+        SavedAuth::ApiKey {
+            name,
+            placement,
+            template,
+        } => Authentication::ApiKey {
+            name,
+            placement,
+            value: template.unwrap_or_default(),
+        },
     }
 }
 

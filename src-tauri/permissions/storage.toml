@@ -18,4 +18,12 @@ commands.allow = [
   "auth_profile",
   "save_auth_profile",
   "save_request_secret",
+  "preview_curl_import",
+  "pick_portable_import",
+  "commit_portable_import",
+  "discard_portable_preview",
+  "preview_portable_export",
+  "save_portable_export",
+  "preview_curl_export",
+  "confirm_sensitive_curl_export",
 ]

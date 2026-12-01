@@ -422,7 +422,7 @@ pub(super) fn read(value: Value) -> Result<Parsed> {
         }
         let format = match schema_url
             .path_segments()
-            .and_then(|segments| segments.filter(|value| value.starts_with("v2.")).next())
+            .and_then(|mut segments| segments.find(|value| value.starts_with("v2.")))
         {
             Some("v2.0.0") => Format::Postman20,
             Some("v2.1.0") => Format::Postman21,

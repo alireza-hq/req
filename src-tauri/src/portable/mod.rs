@@ -30,6 +30,8 @@ pub enum PortableError {
     FileAccess,
     CredentialUnavailable,
     NotFound,
+    SensitiveRedirect,
+    UnresolvedVariable,
     Expired,
     Cancelled,
     Storage,
