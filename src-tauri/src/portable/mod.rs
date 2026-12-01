@@ -1,4 +1,8 @@
 pub mod curl;
+mod model;
+mod postman;
+
+pub use model::*;
 
 use serde::Serialize;
 
@@ -24,6 +28,8 @@ pub enum PortableError {
     Conflict,
     ApprovalRequired,
     FileAccess,
+    CredentialUnavailable,
+    NotFound,
     Expired,
     Cancelled,
     Storage,

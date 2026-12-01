@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{CURL_LIMIT, PortableError as E, Result};
 use crate::{
@@ -25,8 +25,10 @@ fn words(command: &str) -> Result<Vec<String>> {
         .split_whitespace()
         .next()
         .is_some_and(|first| first.eq_ignore_ascii_case("curl.exe"))
-        || command.contains("`\n")
-        || command.contains("`\r\n");
+        || command.strip_prefix("curl").is_some_and(|tail| {
+            let continuation = tail.trim_start_matches([' ', '\t']);
+            continuation.starts_with("`\n") || continuation.starts_with("`\r\n")
+        });
     let escape = if powershell { '`' } else { '\\' };
     let mut quote = Quote::Unquoted;
     let mut tokens = Vec::new();
@@ -196,6 +198,7 @@ fn options(tokens: Vec<String>) -> Result<Options> {
             "-k" | "--insecure" => return Err(E::UnsafeTls),
             "-X" | "--request" => put(&mut result.method, argument()?)?,
             "--url" => put(&mut result.url, argument()?)?,
+            "--proto" | "--proto-redir" if argument()? == "=http,https" => {}
             "-H" | "--header" => result.headers.push(header(&argument()?)?),
             "--max-time" | "-m" => put(&mut result.timeout, timeout(&argument()?)?)?,
             "--max-redirs" => {
@@ -387,6 +390,236 @@ pub fn parse(command: &str) -> Result<CurlImport> {
     })
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Shell {
+    Bash,
+    Powershell,
+}
+
+fn shell_quote(shell: Shell, value: &str) -> String {
+    let escaped = match shell {
+        Shell::Bash => value.replace('\'', "'\\''"),
+        Shell::Powershell => value.replace('\'', "''"),
+    };
+    format!("'{escaped}'")
+}
+
+fn query_component(value: &str) -> String {
+    use std::fmt::Write as _;
+    let mut output = String::new();
+    let encode = |output: &mut String, text: &str| {
+        for byte in text.bytes() {
+            match byte {
+                b' ' => output.push('+'),
+                byte if byte.is_ascii_alphanumeric()
+                    || matches!(byte, b'-' | b'.' | b'_' | b'*') =>
+                {
+                    output.push(char::from(byte))
+                }
+                byte => {
+                    let _ = write!(output, "%{byte:02X}");
+                }
+            }
+        }
+    };
+    let mut rest = value;
+    while let Some((prefix, expression)) = rest.split_once("{{") {
+        let Some((name, suffix)) = expression.split_once("}}") else {
+            break;
+        };
+        if !crate::storage::valid_variable_name(name.trim()) {
+            break;
+        }
+        encode(&mut output, prefix);
+        output.push_str("{{");
+        output.push_str(name);
+        output.push_str("}}");
+        rest = suffix;
+    }
+    encode(&mut output, rest);
+    output
+}
+
+pub(super) fn append_query(url: &str, fields: &[Field]) -> String {
+    if fields.is_empty() {
+        return url.to_owned();
+    }
+    let (base, fragment) = url
+        .split_once('#')
+        .map_or((url, None), |(base, fragment)| (base, Some(fragment)));
+    let mut output = base.to_owned();
+    let mut separator = if base.ends_with(['?', '&']) {
+        ""
+    } else if base.contains('?') {
+        "&"
+    } else {
+        "?"
+    };
+    for field in fields {
+        output.push_str(separator);
+        output.push_str(&query_component(&field.name));
+        output.push('=');
+        output.push_str(&query_component(&field.value));
+        separator = "&";
+    }
+    if let Some(fragment) = fragment {
+        output.push('#');
+        output.push_str(fragment);
+    }
+    output
+}
+
+pub fn generate(mut request: RequestInput, shell: Shell) -> Result<String> {
+    use crate::http::KeyPlacement;
+
+    if request.method.len() > 64
+        || reqwest::Method::from_bytes(request.method.as_bytes()).is_err()
+        || !(1..=600_000).contains(&request.settings.timeout_ms)
+        || request.settings.max_redirects > 30
+    {
+        return Err(E::InvalidRequest);
+    }
+    let mut command = String::from(match shell {
+        Shell::Bash => "curl",
+        Shell::Powershell => "curl.exe",
+    });
+    command.push_str(" -q --globoff --proto '=http,https'");
+    let head = request.method == "HEAD" && matches!(request.body, RequestBody::None);
+    if head {
+        command.push_str(" --head");
+    }
+    let mut add = |flag: &str, value: &str| -> Result<()> {
+        if value.contains('\0') {
+            return Err(E::InvalidRequest);
+        }
+        command.push(' ');
+        command.push_str(flag);
+        command.push(' ');
+        command.push_str(&shell_quote(shell, value));
+        Ok(())
+    };
+    if !head {
+        add("--request", &request.method)?;
+    }
+
+    let mut options = String::new();
+    if request.settings.follow_redirects {
+        options = format!(
+            " --location --proto-redir '=http,https' --max-redirs {}",
+            request.settings.max_redirects
+        );
+    }
+    let timeout = request.settings.timeout_ms;
+    add(
+        "--max-time",
+        &format!("{}.{:03}", timeout / 1000, timeout % 1000),
+    )?;
+    let (body, content_type) = match &request.body {
+        RequestBody::None => (None, ""),
+        RequestBody::Text { content } => (Some(content), "text/plain; charset=utf-8"),
+        RequestBody::Json { content } => (Some(content), "application/json"),
+    };
+    match request.auth {
+        Authentication::Basic { username, password } => {
+            if username.contains(':')
+                || request
+                    .headers
+                    .iter()
+                    .any(|header| header.name.eq_ignore_ascii_case("Authorization"))
+            {
+                return Err(E::InvalidRequest);
+            }
+            add("--user", &format!("{username}:{password}"))?;
+        }
+        Authentication::Bearer { token } => {
+            if request
+                .headers
+                .iter()
+                .any(|header| header.name.eq_ignore_ascii_case("Authorization"))
+            {
+                return Err(E::InvalidRequest);
+            }
+            request.headers.push(Field {
+                name: "Authorization".into(),
+                value: format!("Bearer {token}"),
+            });
+        }
+        Authentication::ApiKey {
+            name,
+            value,
+            placement,
+        } => {
+            if name.is_empty() {
+                return Err(E::InvalidRequest);
+            }
+            match placement {
+                KeyPlacement::Header => {
+                    if request
+                        .headers
+                        .iter()
+                        .any(|header| header.name.eq_ignore_ascii_case(&name))
+                    {
+                        return Err(E::InvalidRequest);
+                    }
+                    request.headers.push(Field { name, value });
+                }
+                KeyPlacement::Query => {
+                    if request
+                        .params
+                        .iter()
+                        .any(|parameter| parameter.name == name)
+                        || reqwest::Url::parse(&request.url)
+                            .is_ok_and(|url| url.query_pairs().any(|(key, _)| key == name))
+                    {
+                        return Err(E::InvalidRequest);
+                    }
+                    request.params.push(Field { name, value });
+                }
+            }
+        }
+        Authentication::None | Authentication::Inherit => {}
+    }
+    if body.is_some()
+        && !request
+            .headers
+            .iter()
+            .any(|header| header.name.eq_ignore_ascii_case("content-type"))
+    {
+        request.headers.push(Field {
+            name: "Content-Type".into(),
+            value: content_type.into(),
+        });
+    }
+    for Field { name, value } in request.headers {
+        if (!name.contains("{{")
+            && reqwest::header::HeaderName::from_bytes(name.as_bytes()).is_err())
+            || reqwest::header::HeaderValue::from_bytes(value.as_bytes()).is_err()
+        {
+            return Err(E::InvalidRequest);
+        }
+        let header = if value.is_empty() {
+            format!("{name};")
+        } else {
+            format!("{name}: {value}")
+        };
+        add("--header", &header)?;
+    }
+    if let Some(body) = body {
+        add("--data-raw", body)?;
+    }
+    let url = append_query(&request.url, &request.params);
+    if !valid_template_url(&url) {
+        return Err(E::InvalidRequest);
+    }
+    add("--url", &url)?;
+    command.push_str(&options);
+    if command.len() > CURL_LIMIT {
+        return Err(E::TooLarge);
+    }
+    Ok(command)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -456,5 +689,35 @@ mod tests {
             assert_eq!(parse(command).err(), Some(expected));
         }
         assert!(parse("curl --data-raw '@text' https://example.test").is_ok());
+    }
+
+    #[test]
+    fn generated_commands_round_trip_quoting_and_empty_fields_in_both_shells() {
+        for shell in [Shell::Bash, Shell::Powershell] {
+            let mut input = parse("curl -X PATCH -H 'X-Value: a' -H 'X-Value;' -u 'user:pass' --max-time 0.6 -L --max-redirs 3 https://example.test/").unwrap().request;
+            input.body = RequestBody::Text {
+                content: "@literal 'quote' \"double\" $HOME `cmd`\nnext".into(),
+            };
+            input.params = vec![
+                Field {
+                    name: "tag".into(),
+                    value: "a&b".into(),
+                },
+                Field {
+                    name: "tag".into(),
+                    value: "c d".into(),
+                },
+            ];
+            let command = generate(input, shell).unwrap();
+            let extracted = parse(&command).unwrap().request;
+            assert_eq!(extracted.url, "https://example.test/?tag=a%26b&tag=c+d");
+            assert_eq!(extracted.method, "PATCH");
+            assert_eq!(extracted.headers[1].value, "");
+            assert_eq!(extracted.settings.timeout_ms, 600);
+            assert_eq!(extracted.settings.max_redirects, 3);
+            assert!(
+                matches!(extracted.body, RequestBody::Text { content } if content == "@literal 'quote' \"double\" $HOME `cmd`\nnext")
+            );
+        }
     }
 }

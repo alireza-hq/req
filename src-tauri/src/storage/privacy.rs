@@ -84,7 +84,7 @@ pub fn history_origin(value: &str, hide: bool) -> String {
         .unwrap_or_default()
 }
 
-fn saved_url(value: &str) -> StoreResult<String> {
+pub(crate) fn saved_url(value: &str) -> StoreResult<String> {
     if value.is_empty() {
         return Ok(String::new());
     }

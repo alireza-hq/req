@@ -176,7 +176,7 @@ fn reorder(database: &Connection, nodes: &[NodeRef]) -> StoreResult<()> {
     Ok(())
 }
 
-fn insert_collection(
+pub(super) fn insert_collection(
     database: &Connection,
     workspace: &str,
     name: &str,
@@ -191,7 +191,7 @@ fn insert_collection(
     Ok(id)
 }
 
-fn insert_folder(
+pub(super) fn insert_folder(
     database: &Connection,
     destination: &Destination,
     name: &str,
@@ -370,7 +370,7 @@ fn move_node(
     reorder(database, &target)
 }
 
-fn save(
+pub(super) fn save(
     database: &Connection,
     workspace: &str,
     mut request: RequestData,

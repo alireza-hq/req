@@ -135,6 +135,32 @@ pub enum SecretChange {
 }
 
 impl Store {
+    pub(super) fn stage_credential(&self, owner: &SecretOwner) -> StoreResult<String> {
+        let instance = vault_instance(&self.connection)?;
+        let target = format!(
+            "app.req.desktop/{instance}/{}/{}/{}/{}",
+            owner.workspace,
+            owner.kind,
+            owner.id,
+            new_id()
+        );
+        self.connection.execute(
+            "INSERT INTO credential_cleanup VALUES (?1, ?2)",
+            params![target, now_ms().saturating_add(600_000)],
+        )?;
+        Ok(target)
+    }
+
+    pub(super) fn expedite_credential_cleanup(&mut self, targets: &[String]) {
+        for target in targets {
+            let _ = self.connection.execute(
+                "UPDATE credential_cleanup SET ready_at = 0 WHERE target = ?1",
+                [target],
+            );
+        }
+        let _ = self.cleanup_credentials();
+    }
+
     pub(super) fn read_secret(&self, owner: &SecretOwner) -> StoreResult<String> {
         if let Some(value) = self.session_values.get(owner) {
             return Ok(value.clone());
@@ -200,20 +226,8 @@ impl Store {
             return Err(StoreError::CredentialTooLarge);
         }
         let staged = if matches!(change, SecretChange::Persistent { .. }) {
-            let instance = vault_instance(&self.connection)?;
-            let target = format!(
-                "app.req.desktop/{instance}/{}/{}/{}/{}",
-                owner.workspace,
-                owner.kind,
-                owner.id,
-                new_id()
-            );
             // A crash between writing to the vault and committing SQLite leaves a recoverable job.
-            self.connection.execute(
-                "INSERT INTO credential_cleanup VALUES (?1, ?2)",
-                params![target, now_ms().saturating_add(600_000)],
-            )?;
-            Some(target)
+            Some(self.stage_credential(&owner)?)
         } else {
             None
         };
@@ -226,12 +240,7 @@ impl Store {
                 owner.remove_ref(&db)?;
             }
             if let (Some(target), SecretChange::Persistent { value }) = (&staged, &change) {
-                self.credentials.write(target, value)?;
-                db.execute(
-                    "INSERT INTO credential_refs VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![owner.workspace, owner.kind, owner.id, owner.slot, target],
-                )?;
-                db.execute("DELETE FROM credential_cleanup WHERE target = ?1", [target])?;
+                link_credential(&db, self.credentials.as_ref(), &owner, target, value)?;
             }
             db.commit()?;
             Ok(())
@@ -255,6 +264,22 @@ impl Store {
         let _ = self.cleanup_credentials();
         result
     }
+}
+
+pub(super) fn link_credential(
+    db: &Connection,
+    store: &dyn CredentialStore,
+    owner: &SecretOwner,
+    target: &str,
+    value: &str,
+) -> StoreResult<()> {
+    store.write(target, value)?;
+    db.execute(
+        "INSERT INTO credential_refs VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![owner.workspace, owner.kind, owner.id, owner.slot, target],
+    )?;
+    db.execute("DELETE FROM credential_cleanup WHERE target = ?1", [target])?;
+    Ok(())
 }
 
 #[cfg(test)]

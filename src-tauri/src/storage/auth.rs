@@ -26,7 +26,7 @@ impl SavedAuth {
         }
     }
 
-    pub(super) fn validate(&self) -> StoreResult<()> {
+    pub(crate) fn validate(&self) -> StoreResult<()> {
         let valid_text = |text: &str| text.len() <= 4096 && !text.chars().any(char::is_control);
         let (valid, template) = match self {
             Self::Basic { username, template } => (valid_text(username), template),

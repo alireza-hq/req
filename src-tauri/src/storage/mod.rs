@@ -3,6 +3,7 @@ mod credentials;
 mod environments;
 mod history;
 mod model;
+mod portability;
 mod privacy;
 #[cfg(test)]
 mod repository_tests;
@@ -15,6 +16,8 @@ pub use auth::{AuthProfile, RequestSecret};
 pub use credentials::{CredentialStore, SecretChange, SecretOwner};
 pub use environments::*;
 pub use model::*;
+pub use portability::{ConflictChoice, ImportOutcome};
+pub(crate) use privacy::saved_url;
 pub(crate) use privacy::sensitive_name;
 pub use privacy::{history_origin, safe_history_method};
 pub use resolution::{ExecutionContext, RequestPreview};

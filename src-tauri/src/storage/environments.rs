@@ -324,7 +324,11 @@ fn check_environment(db: &Connection, workspace: &str, id: &str) -> StoreResult<
     )
 }
 
-fn insert_environment(db: &Connection, workspace: &str, name: &str) -> StoreResult<String> {
+pub(super) fn insert_environment(
+    db: &Connection,
+    workspace: &str,
+    name: &str,
+) -> StoreResult<String> {
     let id = new_id();
     db.execute(
         "INSERT INTO environments SELECT ?1, ?2, ?3, COALESCE(MAX(position) + 1, 0)
