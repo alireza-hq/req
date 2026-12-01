@@ -1,6 +1,8 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { environmentNative } from '../features/environments/native'
+import { useEnvironmentCatalog } from '../features/environments/store'
 import type { ExecutionTransport } from '../features/requests/execution'
 import { DEFAULT_EXECUTION } from '../features/requests/execution-settings'
 import { requestTabs } from '../features/requests/tabs-store'
@@ -70,6 +72,33 @@ afterEach(() => {
   requestTabs.getState().resetWorkspace()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  useEnvironmentCatalog.setState(useEnvironmentCatalog.getInitialState(), true)
+})
+
+it('captures independent environment selections for concurrently sending tabs', async () => {
+  const user = userEvent.setup()
+  const environments = [
+    { id: 'dev', name: 'Development', position: 0 },
+    { id: 'stage', name: 'Staging', position: 1 },
+  ]
+  const catalog = { activeId: 'dev', environments, variables: [], cleanupPending: false }
+  vi.spyOn(environmentNative, 'state').mockResolvedValue(catalog)
+  vi.spyOn(environmentNative, 'environment').mockResolvedValue({ ...catalog, activeId: 'stage' })
+  render(<App />)
+  await screen.findByRole('option', { name: 'Development' })
+  await user.click(screen.getByRole('button', { name: 'New request', description: 'New request' }))
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Environment' }), 'stage')
+  await user.click(screen.getByRole('button', { name: 'New request', description: 'New request' }))
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  const [first, second] = transport.start.mock.calls
+  if (!first || !second) throw new Error('Expected two independently registered requests')
+  expect(first[0]).not.toBe(second[0])
+  expect(first[3]?.context?.environmentId).toBe('dev')
+  expect(second[3]?.context?.environmentId).toBe('stage')
+  act(() => first[2]({ kind: 'failed', error: { code: 'missing_variable' } }))
+  expect(screen.getByRole('button', { name: 'Cancel request' })).toBeDefined()
+  expect(screen.queryByText(/required variable is missing/)).toBeNull()
 })
 
 it('creates a collection and nested folder and renames a child from the keyboard', async () => {
