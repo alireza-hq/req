@@ -68,7 +68,7 @@ mod tests {
     fn desktop_shell_only_grants_the_local_workspace_capability() {
         use tauri::utils::config::CapabilityEntry;
 
-        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!(test = true);
         let app = &context.config().app;
         assert!(matches!(
             app.security.capabilities.as_slice(),
@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn production_policy_requires_local_scripts_workers_and_connections() {
-        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!(test = true);
         let policy = context
             .config()
             .app
