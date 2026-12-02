@@ -41,4 +41,4 @@ jobs:
       - run: pnpm rust:format
       - run: pnpm rust:lint
       - run: pnpm rust:test
-      - run: pnpm tauri build --ci --no-bundle -- --locked
+      - run: pnpm exec tauri build --ci --no-bundle -- --locked

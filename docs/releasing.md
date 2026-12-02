@@ -18,13 +18,13 @@ Use the platform prerequisites in the README and run from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm tauri build -- --locked
+pnpm exec tauri build -- --locked
 ```
 
 On Windows, the existing workspace-local fallback initializes Node, pnpm, Rust, and the MSVC linker and SDK paths for the current command.
 
 ```powershell
-.\.local\native.cmd pnpm tauri build -- --locked
+.\.local\native.cmd pnpm exec tauri build -- --locked
 .\.local\native.cmd node scripts/collect-release.mjs windows-x64
 ```
 
