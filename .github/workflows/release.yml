@@ -76,9 +76,9 @@ jobs:
             : "${APPLE_PASSWORD:?Missing notarization app password}"
             : "${APPLE_TEAM_ID:?Missing notarization team ID}"
           fi
-          pnpm exec tauri build --ci -- --locked
+          node scripts/build-tauri.mjs --ci
       - if: runner.os == 'Linux'
-        run: pnpm exec tauri build --ci -- --locked
+        run: node scripts/build-tauri.mjs --ci
       - run: node scripts/collect-release.mjs ${{ matrix.target }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

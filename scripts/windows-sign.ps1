@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$argsForTauri = @('exec', 'tauri', 'build', '--ci')
+$argsForTauri = @('--ci')
 $certificate = $null
 $pfx = $null
 $settings = $null
@@ -24,8 +24,7 @@ try {
     $config | ConvertTo-Json -Depth 4 -Compress | Set-Content -LiteralPath $settings -Encoding utf8
     $argsForTauri += @('--config', $settings)
   }
-  $argsForTauri += @('--', '--locked')
-  pnpm @argsForTauri
+  node scripts/build-tauri.mjs @argsForTauri
   if ($LASTEXITCODE -ne 0) { throw 'Tauri packaging failed.' }
 } finally {
   if ($certificate) { Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue }

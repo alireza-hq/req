@@ -15,16 +15,17 @@ Unsigned Windows artifacts may trigger SmartScreen or be blocked by local policy
 ## Local packaging
 
 Use the platform prerequisites in the README and run from the repository root.
+The build script passes `--locked` directly to Cargo.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec tauri build -- --locked
+node scripts/build-tauri.mjs
 ```
 
 On Windows, the existing workspace-local fallback initializes Node, pnpm, Rust, and the MSVC linker and SDK paths for the current command.
 
 ```powershell
-.\.local\native.cmd pnpm exec tauri build -- --locked
+.\.local\native.cmd node scripts/build-tauri.mjs
 .\.local\native.cmd node scripts/collect-release.mjs windows-x64
 ```
 
